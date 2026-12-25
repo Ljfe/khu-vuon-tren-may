@@ -317,23 +317,33 @@ const LocalBackend = {
 
     _maybeBugs(db, uid) {
         const now = this.now();
+        const user = db.users.find(u => u.id === uid);
+        if (user && (user.bug_cooldown_until || 0) > now) return;
         const baseChance = Number(db.config.bug_spawn_chance || 0.38);
         for (const s of db.garden_slots) {
-            if (s.user_id === uid && s.plant_code && !s.has_bug && s.planted_at && now >= s.planted_at + (s.grow_duration || 0)) {
+            if (s.user_id !== uid) continue;
+            if (!s.plant_code && s.has_bug) {
+                s.has_bug = 0;
+                s.bug_type = null;
+                continue;
+            }
+            if (s.plant_code && !s.has_bug && s.planted_at && now >= s.planted_at + (s.grow_duration || 0)) {
+                if ((s.bug_cleared_at || 0) + 90 > now) continue;
                 const pot = db.pots.find(p => p.code === s.pot_code);
                 const bonus = (pot ? pot.bug_bonus : 0) / 100;
-                if (Math.random() < Math.min(0.85, baseChance + bonus) * 0.18) {
+                if (Math.random() < Math.min(0.65, baseChance + bonus) * 0.12) {
                     s.has_bug = 1;
                     s.bug_type = this.BUG_TYPES[Math.floor(Math.random() * this.BUG_TYPES.length)];
                 }
             }
         }
+        if (user) user.bug_cooldown_until = now + 35;
     },
 
-    _serializeUser(u) {
+    _serializeUser(u, cfg = null) {
         return {
             id: u.id, username: u.username, display_name: u.display_name, role: u.role, is_banned: !!u.is_banned,
-            level: u.level, exp: u.exp, exp_needed: this.expNeeded(u.level, db.config),
+            level: u.level, exp: u.exp, exp_needed: this.expNeeded(u.level, cfg),
             gold: u.gold, diamonds: u.diamonds, reputation: u.reputation,
             floors_unlocked: u.floors_unlocked, warehouse_capacity: u.warehouse_capacity,
             last_daily_claim: u.last_daily_claim || '', daily_streak: u.daily_streak || 0,
@@ -344,16 +354,22 @@ const LocalBackend = {
         };
     },
 
-    _state(db, user) {
+    _state(db, user, allowBugSpawn = false) {
         const uid = user.id;
         this._ensureQuests(db, uid);
         this._ensureOrders(db, user);
-        this._maybeBugs(db, uid);
+        for (const s of db.garden_slots) {
+            if (s.user_id === uid && !s.plant_code && s.has_bug) {
+                s.has_bug = 0;
+                s.bug_type = null;
+            }
+        }
+        if (allowBugSpawn) this._maybeBugs(db, uid);
         this.saveDB(db);
         const td = this.today();
         return {
             server_time: this.now(),
-            user: this._serializeUser(user),
+            user: this._serializeUser(user, db.config),
             warehouse_used: this._warehouseUsed(db, uid),
             config: db.config,
             catalog: {
@@ -416,8 +432,8 @@ const LocalBackend = {
         if (user.is_banned) fail('Tài khoản đã bị khóa');
         const cfg = db.config;
 
-        if (method === 'GET' && path === '/api/state') return this._state(db, user);
-        if (method === 'GET' && path === '/api/auth/me') return { user: this._serializeUser(user) };
+        if (method === 'GET' && path === '/api/state') return this._state(db, user, true);
+        if (method === 'GET' && path === '/api/auth/me') return { user: this._serializeUser(user, db.config) };
 
         // Friends garden
         if (method === 'GET' && path === '/api/friends/garden') {
@@ -536,16 +552,38 @@ const LocalBackend = {
             return { ok: true, message: `Thu hoạch ${count} chậu (+${crops} nông sản, +${lvl_res.exp_gained} EXP)!`, level_info: lvl_res, state: this._state(db, user) };
         }
         if (method === 'POST' && path === '/api/garden/catch-bug') {
-            const s = db.garden_slots.find(x => x.id === Number(body.slot_id) && x.user_id === uid);
-            if (!s || !s.has_bug) fail('Không có sâu/bọ ở chậu này');
-            s.has_bug = 0; s.bug_type = null;
-            const g = Math.round(Number(cfg.bug_gold_reward || 35) * Number(cfg.gold_multiplier || 1));
-            user.gold += g; user.total_bugs_caught += 1;
-            const lvl_res = this._addExp(db, user, Number(cfg.bug_exp_reward || 18));
-            this._incQuest(db, uid, 'bug_2', 1);
-            const drop = Math.random() < 0.28;
-            if (drop) this._addInv(db, uid, 'special', 'upgrade_stone', 1);
-            return { ok: true, message: `Bắt sâu thành công! +${g} Vàng, +${lvl_res.exp_gained} EXP${drop ? ' & +1 Đá Sao!' : ''}`, state: this._state(db, user) };
+            const now = this.now();
+            const targets = body.catch_all
+                ? db.garden_slots.filter(x => x.user_id === uid && x.plant_code && x.has_bug)
+                : db.garden_slots.filter(x => x.id === Number(body.slot_id) && x.user_id === uid && x.plant_code && x.has_bug);
+            if (!targets.length) {
+                db.garden_slots.forEach(x => { if (x.user_id === uid && !x.plant_code) { x.has_bug = 0; x.bug_type = null; } });
+                this.saveDB(db);
+                fail('Không có sâu/bọ nào trên cây!');
+            }
+            let totalG = 0, totalExp = 0, stones = 0;
+            const perG = Math.round(Number(cfg.bug_gold_reward || 35) * Number(cfg.gold_multiplier || 1));
+            const perExp = Number(cfg.bug_exp_reward || 18);
+            for (const s of targets) {
+                s.has_bug = 0;
+                s.bug_type = null;
+                s.bug_cleared_at = now;
+                totalG += perG;
+                totalExp += perExp;
+                if (Math.random() < 0.28) stones += 1;
+            }
+            user.gold += totalG;
+            user.total_bugs_caught = (user.total_bugs_caught || 0) + targets.length;
+            user.bug_cooldown_until = now + 60;
+            const lvl_res = this._addExp(db, user, totalExp);
+            this._incQuest(db, uid, 'bug_2', targets.length);
+            if (stones > 0) this._addInv(db, uid, 'special', 'upgrade_stone', stones);
+            return {
+                ok: true,
+                caught: targets.length,
+                message: `🥅 Đã bắt sạch ${targets.length} sâu/bọ! +${totalG} Vàng, +${lvl_res.exp_gained} EXP${stones > 0 ? ` & +${stones} Đá Sao!` : ''}`,
+                state: this._state(db, user, false)
+            };
         }
         if (method === 'POST' && path === '/api/auth/change-password') {
             const oldP = String(body.old_password || '');

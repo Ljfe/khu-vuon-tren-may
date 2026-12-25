@@ -49,7 +49,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 .auth-screen {
     position: fixed;
     inset: 0;
-    background: url('../assets/login_banner.jpg?v=202612251954') center/cover no-repeat;
+    background: url('../assets/login_banner.jpg?v=202612252003') center/cover no-repeat;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -324,7 +324,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     inset: 0;
     width: 100vw;
     height: 100vh;
-    background: url('../assets/sky_bg.png?v=202612251954') center/cover no-repeat;
+    background: url('../assets/sky_bg.png?v=202612252003') center/cover no-repeat;
     z-index: 0;
     overflow: hidden;
 }
@@ -2201,7 +2201,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 }
 .beanstalk-repeat-mid {
     width: 100%;
-    background-image: url('../assets/sprites/beanstalk_segment.png?v=202612251954');
+    background-image: url('../assets/sprites/beanstalk_segment.png?v=202612252003');
     background-repeat: repeat-y;
     background-size: 100% auto;
     background-position: top center;

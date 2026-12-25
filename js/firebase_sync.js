@@ -51,6 +51,7 @@ const CloudSync = {
     _isApplyingRemote: false,
     _initialSyncDone: false,
     _lastPushedAt: 0,
+    _bugGuardUntil: 0,
 
     getOrCreateGardenId(username = "") {
         const uNorm = String(username || "").trim().toLowerCase();
