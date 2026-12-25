@@ -435,13 +435,23 @@ const CloudSync = {
         const u = String(username || "").trim().toLowerCase();
         const p = String(password || "");
         const snap = await get(ref(rtdb, `accounts/${u}`));
-        if (!snap.exists()) return null;
+        if (!snap.exists()) {
+            // Check if this account is waiting for Admin approval!
+            const pendSnap = await get(ref(rtdb, `pending_accounts/${u}`));
+            if (pendSnap.exists()) {
+                throw new Error(`⏳ Tài khoản "${u}" đang chờ Admin phê duyệt! Vui lòng quay lại sau.`);
+            }
+            return null;
+        }
         const acc = snap.val();
         const expected = await this._sha256(`${acc.salt}:${p}`);
         if (expected !== acc.hash) {
             throw new Error("Sai mật khẩu tài khoản đám mây!");
         }
         const garden = await this.fetchGarden(acc.gardenId);
+        if (garden && garden.is_banned) {
+            throw new Error("Tài khoản này đã bị Admin tạm khóa!");
+        }
         return { account: acc, garden };
     },
 
@@ -571,6 +581,184 @@ const CloudSync = {
                 }
             } catch (e) { console.warn("adminDeletePlayer scan warn:", e); }
         }
+        return { ok: true };
+    },
+
+    // ---- ANTI-SPAM & DUPLICATE USERNAME CHECK + ADMIN APPROVAL QUEUE ----
+    getDeviceId() {
+        let did = localStorage.getItem("kvtm_device_id");
+        if (!did) {
+            did = "DEV_" + Math.random().toString(36).slice(2, 8).toUpperCase() + Date.now().toString(36).slice(-4).toUpperCase();
+            localStorage.setItem("kvtm_device_id", did);
+        }
+        return did;
+    },
+
+    async getDeviceRegCount() {
+        const localCnt = Number(localStorage.getItem("kvtm_device_reg_count") || 0);
+        if (!rtdb) return localCnt;
+        try {
+            const did = this.getDeviceId();
+            const snap = await get(ref(rtdb, `device_regs/${did}/count`));
+            const cloudCnt = snap.exists() ? Number(snap.val() || 0) : 0;
+            const merged = Math.max(localCnt, cloudCnt);
+            localStorage.setItem("kvtm_device_reg_count", String(merged));
+            return merged;
+        } catch {
+            return localCnt;
+        }
+    },
+
+    async incrementDeviceRegCount() {
+        const cur = await this.getDeviceRegCount();
+        const next = cur + 1;
+        localStorage.setItem("kvtm_device_reg_count", String(next));
+        if (rtdb) {
+            const did = this.getDeviceId();
+            update(ref(rtdb, `device_regs/${did}`), { count: next, updatedAt: Date.now() }).catch(() => {});
+        }
+        return next;
+    },
+
+    // Check if username already exists on Firebase (/accounts, /pending_accounts, or /gardens)
+    async checkUsernameAvailability(username) {
+        const u = String(username || "").trim().toLowerCase();
+        if (u.length < 3 || u.length > 24 || !/^[a-z0-9_]+$/.test(u)) {
+            return { status: "invalid", message: "Tên đăng nhập từ 3-24 ký tự (chữ thường không dấu, số, _)" };
+        }
+        if (u === "admin") {
+            return { status: "exists", message: 'Tên đăng nhập "admin" đã tồn tại!' };
+        }
+        if (!rtdb) return { status: "ok" };
+        try {
+            const [accSnap, pendSnap] = await Promise.all([
+                get(ref(rtdb, `accounts/${u}`)),
+                get(ref(rtdb, `pending_accounts/${u}`))
+            ]);
+            if (accSnap.exists()) {
+                return { status: "exists", message: `❌ Tên đăng nhập "${u}" đã tồn tại! Vui lòng chọn tên khác hoặc chuyển sang tab Đăng Nhập.` };
+            }
+            if (pendSnap.exists()) {
+                return { status: "pending", message: `⏳ Tài khoản "${u}" đã được đăng ký và đang chờ Admin duyệt!` };
+            }
+            // Also check active gardens for legacy accounts not yet bound to /accounts
+            const allGardens = await this.listAllGardens(true);
+            if (allGardens.some(g => String(g.username || "").toLowerCase() === u)) {
+                return { status: "exists", message: `❌ Tên đăng nhập "${u}" đã có người sử dụng! Vui lòng chọn tên khác.` };
+            }
+        } catch (e) {
+            console.warn("checkUsernameAvailability warn:", e);
+        }
+        return { status: "ok" };
+    },
+
+    // Submit 3rd+ registration from same device to Admin approval queue (/pending_accounts/<username>)
+    async submitPendingRegistration(username, displayName, password) {
+        if (!rtdb) throw new Error("Chưa kết nối Firebase");
+        const u = String(username || "").trim().toLowerCase();
+        const p = String(password || "");
+        if (p.length < 4) throw new Error("Mật khẩu phải từ 4 ký tự trở lên");
+        const salt = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+        const hash = await this._sha256(`${salt}:${p}`);
+        const did = this.getDeviceId();
+        await set(ref(rtdb, `pending_accounts/${u}`), {
+            username: u,
+            displayName: displayName || u,
+            salt,
+            hash,
+            deviceId: did,
+            requestedAt: Date.now(),
+            status: "pending"
+        });
+        return { ok: true, username: u };
+    },
+
+    async listPendingAccounts() {
+        if (!rtdb) return [];
+        try {
+            const snap = await get(ref(rtdb, "pending_accounts"));
+            if (!snap.exists()) return [];
+            const raw = snap.val() || {};
+            return Object.values(raw)
+                .filter(x => x && x.username)
+                .sort((a, b) => (b.requestedAt || 0) - (a.requestedAt || 0));
+        } catch (e) {
+            console.warn("listPendingAccounts error:", e);
+            return [];
+        }
+    },
+
+    async approvePendingAccount(username) {
+        if (!rtdb) throw new Error("Chưa kết nối Firebase");
+        const u = String(username || "").trim().toLowerCase();
+        const pRef = ref(rtdb, `pending_accounts/${u}`);
+        const snap = await get(pRef);
+        if (!snap.exists()) throw new Error("Không tìm thấy yêu cầu chờ duyệt này!");
+        const req = snap.val();
+
+        // Create a fresh starter garden in Firebase (/gardens/<gid>) + active /accounts/<username>
+        const gid = genGardenId();
+        const nowS = Math.floor(Date.now() / 1000);
+        const slots = [];
+        let sid = Date.now() % 100000;
+        for (let fl = 0; fl < 2; fl++) {
+            for (let sl = 0; sl < 6; sl++) {
+                sid += 1;
+                const hasPot = (fl === 0 && sl < 3);
+                slots.push({
+                    id: sid,
+                    floor_index: fl,
+                    slot_index: sl,
+                    pot_code: hasPot ? "terracotta" : null,
+                    pot_level: 0,
+                    plant_code: (fl === 0 && sl === 0) ? "daisy" : null,
+                    planted_at: (fl === 0 && sl === 0) ? nowS - 60 : null,
+                    grow_duration: (fl === 0 && sl === 0) ? 18 : null,
+                    watered: 0,
+                    has_bug: 0,
+                    bug_type: null,
+                    stolen_once: 0
+                });
+            }
+        }
+        const gardenDoc = {
+            gardenId: gid,
+            username: u,
+            displayName: req.displayName || u,
+            role: "player",
+            level: 1,
+            exp: 0,
+            gold: 1200,
+            diamonds: 35,
+            reputation: 0,
+            floors_unlocked: 2,
+            warehouse_capacity: 60,
+            garden_slots: slots,
+            inventory: [],
+            user_machines: [],
+            decor: { owned: [], floors: {} },
+            stats: { bugsCount: 0, readyCount: 1 },
+            updatedAt: Date.now()
+        };
+        await set(ref(rtdb, `gardens/${gid}`), gardenDoc);
+        await set(ref(rtdb, `accounts/${u}`), {
+            username: u,
+            salt: req.salt,
+            hash: req.hash,
+            gardenId: gid,
+            displayName: req.displayName || u,
+            role: "player",
+            updatedAt: Date.now()
+        });
+        await remove(pRef);
+        this._gardenCache[gid] = gardenDoc;
+        return { ok: true, gardenId: gid, username: u };
+    },
+
+    async rejectPendingAccount(username) {
+        if (!rtdb) throw new Error("Chưa kết nối Firebase");
+        const u = String(username || "").trim().toLowerCase();
+        await remove(ref(rtdb, `pending_accounts/${u}`));
         return { ok: true };
     }
 };

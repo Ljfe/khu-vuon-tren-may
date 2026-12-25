@@ -20,18 +20,28 @@ const AdminUI = {
 
     async reload() {
         try {
-            const [overview, cloudGardens, cloudAccounts] = await Promise.all([
+            const [overview, cloudGardens, cloudAccounts, pendingAccounts] = await Promise.all([
                 API.get('/api/admin/overview'),
                 (window.CloudSync && CloudSync.ready) ? CloudSync.listAllGardens(true).catch(() => []) : Promise.resolve([]),
                 (window.CloudSync && CloudSync.ready) ? CloudSync.listAllAccounts().catch(() => ({})) : Promise.resolve({}),
+                (window.CloudSync && CloudSync.ready) ? CloudSync.listPendingAccounts().catch(() => []) : Promise.resolve([]),
             ]);
             this.data = overview;
             this.cloudGardens = cloudGardens || [];
             this.cloudAccounts = cloudAccounts || {};
+            this.pendingAccounts = pendingAccounts || [];
             if (typeof Game !== 'undefined' && this.cloudGardens.length > 0) {
-                Game.cloudFriends = this.cloudGardens;
+                Game.cloudFriends = this.cloudGardens.filter(g => !g.is_banned);
             }
             this.unifiedUsers = this._buildUnifiedUsers();
+            // Show pending count badge on the Users tab button if > 0
+            const usersTabBtn = document.querySelector('.admin-tab[data-atab="users"]');
+            if (usersTabBtn) {
+                const cnt = this.pendingAccounts.length;
+                usersTabBtn.innerHTML = cnt > 0
+                    ? `👥 Tài Khoản Người Chơi <span style="background:#ef4444;color:#fff;padding:1px 6px;border-radius:999px;font-size:11px;margin-left:4px;">${cnt}</span>`
+                    : `👥 Tài Khoản Người Chơi`;
+            }
             this.renderTab();
         } catch (e) {
             Game.toast(e.message, 'error');
@@ -445,12 +455,46 @@ const AdminUI = {
         } catch (err) { Game.toast(err.message, 'error'); }
     },
 
-    // ---- 5. USERS (100% Synced with Firebase Friends & Leaderboard!) ----
+    // ---- 5. USERS (100% Synced with Firebase Friends & Leaderboard + Anti-Spam Approval!) ----
     renderUsersTab() {
         const users = this.unifiedUsers || this._buildUnifiedUsers();
+        const pending = this.pendingAccounts || [];
         const isRootAdmin = (Game.state?.user?.role === 'admin');
         const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;');
+        const fmtTime = (ms) => {
+            if (!ms) return '';
+            const d = new Date(ms);
+            return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+        };
         return `
+        <div class="admin-section" style="border-color:${pending.length ? '#f59e0b' : '#e2e8f0'};background:${pending.length ? '#fffbeb' : '#fff'};">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+                <h3 style="margin:0;color:${pending.length ? '#b45309' : '#4c1d95'};">🛡️ Yêu Cầu Duyệt Tài Khoản Chống Spam (${pending.length})</h3>
+                <button class="btn-glossy btn-blue btn-xs" onclick="AdminUI.reload()">🔄 Kiểm Tra Mới</button>
+            </div>
+            ${pending.length === 0
+                ? `<p style="font-size:12.5px;color:#64748b;margin:0;">Hiện chưa có yêu cầu đăng ký nào đang chờ duyệt. (Mỗi thiết bị được tạo tối đa 2 tài khoản tự do; từ tài khoản thứ 3 trở đi sẽ vào hàng chờ này để Admin duyệt.)</p>`
+                : `<div class="admin-table-wrap">
+                    <table class="admin-table">
+                        <thead><tr><th>Tài Khoản</th><th>Tên Nhà Vườn</th><th>Mã Thiết Bị</th><th>Thời Gian</th><th>Phê Duyệt</th></tr></thead>
+                        <tbody>
+                            ${pending.map(p => `
+                            <tr>
+                                <td><code>${esc(p.username)}</code></td>
+                                <td><strong>${esc(p.displayName)}</strong></td>
+                                <td><code>${esc(p.deviceId || '')}</code></td>
+                                <td>${fmtTime(p.requestedAt)}</td>
+                                <td style="white-space:nowrap;">
+                                    <button class="btn-glossy btn-green btn-xs" onclick="AdminUI.approvePending('${esc(p.username)}')">✅ Duyệt</button>
+                                    <button class="btn-glossy btn-red btn-xs" onclick="AdminUI.rejectPending('${esc(p.username)}')">❌ Từ chối</button>
+                                </td>
+                            </tr>`).join('')}
+                        </tbody>
+                    </table>
+                </div>`
+            }
+        </div>
+
         <div class="admin-section">
             <h3>🎁 Tặng Vật Phẩm Cho Người Chơi</h3>
             <form onsubmit="AdminUI.grantItem(event)">
@@ -570,6 +614,31 @@ const AdminUI = {
             }
             SoundFX.playClick();
             Game.toast(`🗑️ Đã xóa vĩnh viễn tài khoản ${label} và đồng bộ danh sách Bạn Bè!`);
+            await this.reload();
+        } catch (err) {
+            SoundFX.playError();
+            Game.toast(err.message, 'error');
+        }
+    },
+
+    async approvePending(username) {
+        try {
+            const res = await CloudSync.approvePendingAccount(username);
+            SoundFX.playLevelUp();
+            Game.toast(`✅ Đã duyệt tài khoản "${username}" (Mã vườn #${res.gardenId})! Người chơi có thể đăng nhập ngay.`);
+            await this.reload();
+        } catch (err) {
+            SoundFX.playError();
+            Game.toast(err.message, 'error');
+        }
+    },
+
+    async rejectPending(username) {
+        if (!confirm(`Từ chối và xóa yêu cầu đăng ký của "${username}"?`)) return;
+        try {
+            await CloudSync.rejectPendingAccount(username);
+            SoundFX.playClick();
+            Game.toast(`❌ Đã từ chối yêu cầu đăng ký của "${username}".`);
             await this.reload();
         } catch (err) {
             SoundFX.playError();
