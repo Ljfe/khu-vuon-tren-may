@@ -262,6 +262,63 @@ const CloudSync = {
         return { ok: true, gold: 20, exp: 10 };
     },
 
+    // Helper: SHA-256 hash using Web Crypto API
+    async _sha256(str) {
+        const buf = new TextEncoder().encode(str);
+        const hashBuf = await crypto.subtle.digest("SHA-256", buf);
+        return Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, "0")).join("");
+    },
+
+    // Bind a username + password to an existing Garden ID in Firebase (/accounts/<username>)
+    async bindAccount(username, password, gardenId, displayName = "", role = "player") {
+        if (!rtdb) throw new Error("Chưa kết nối được Firebase");
+        const u = String(username || "").trim().toLowerCase();
+        const p = String(password || "");
+        const gid = String(gardenId || this.gardenId || "").trim().toUpperCase();
+        if (u.length < 3 || u.length > 24 || !/^[a-z0-9_]+$/.test(u)) {
+            throw new Error("Tên tài khoản từ 3-24 ký tự (chữ không dấu, số, _)");
+        }
+        if (p.length < 4) throw new Error("Mật khẩu phải từ 4 ký tự trở lên");
+        if (!gid || gid.length !== 6) throw new Error("Chưa có Mã ID vườn hợp lệ");
+
+        const accRef = ref(rtdb, `accounts/${u}`);
+        const existing = await get(accRef);
+        if (existing.exists() && existing.val().gardenId !== gid) {
+            throw new Error(`Tên tài khoản "${u}" đã có người dùng khác đăng ký!`);
+        }
+
+        const salt = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+        const hash = await this._sha256(`${salt}:${p}`);
+        await set(accRef, {
+            username: u,
+            salt,
+            hash,
+            gardenId: gid,
+            displayName: displayName || u,
+            role: role === "admin" ? "admin" : "player",
+            updatedAt: Date.now()
+        });
+        await update(ref(rtdb, `gardens/${gid}`), { username: u, updatedAt: Date.now() });
+        localStorage.setItem(`kvtm_gid_${u}`, gid);
+        return { ok: true, username: u, gardenId: gid };
+    },
+
+    // Cross-device login by username + password from Firebase (/accounts/<username>)
+    async loginAccount(username, password) {
+        if (!rtdb) throw new Error("Chưa kết nối Firebase");
+        const u = String(username || "").trim().toLowerCase();
+        const p = String(password || "");
+        const snap = await get(ref(rtdb, `accounts/${u}`));
+        if (!snap.exists()) return null;
+        const acc = snap.val();
+        const expected = await this._sha256(`${acc.salt}:${p}`);
+        if (expected !== acc.hash) {
+            throw new Error("Sai mật khẩu tài khoản đám mây!");
+        }
+        const garden = await this.fetchGarden(acc.gardenId);
+        return { account: acc, garden };
+    },
+
     // Co-op Action 2: Catch a bug on a friend's plant in Firebase!
     async helpCatchFriendBug(friendGid, slotId, helperName) {
         if (!rtdb) throw new Error("Chưa kết nối Firebase");
