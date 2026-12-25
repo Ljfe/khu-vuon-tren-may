@@ -1001,18 +1001,21 @@ const LocalBackend = {
             if (method === 'POST' && path === '/api/admin/users/delete') {
                 const targetId = Number(body.user_id || 0);
                 const targetUsername = String(body.username || '').trim().toLowerCase();
-                const tu = db.users.find(x => (targetId && x.id === targetId) || (targetUsername && x.username.toLowerCase() === targetUsername));
+                const safeFilter = (arr, fn) => (Array.isArray(arr) ? arr : []).filter(fn);
+                const usersArr = Array.isArray(db.users) ? db.users : [];
+                const tu = usersArr.find(x => x && ((targetId && x.id === targetId) || (targetUsername && String(x.username || '').toLowerCase() === targetUsername)));
                 if (tu) {
                     if (tu.username === 'admin' || tu.role === 'admin') {
                         fail('Không thể xóa tài khoản Admin!');
                     }
-                    db.users = db.users.filter(x => x.id !== tu.id);
-                    db.garden_slots = db.garden_slots.filter(x => x.user_id !== tu.id);
-                    db.inventory = db.inventory.filter(x => x.user_id !== tu.id);
-                    db.machines = db.machines.filter(x => x.user_id !== tu.id);
-                    db.orders = db.orders.filter(x => x.user_id !== tu.id);
-                    db.market = db.market.filter(x => x.seller_id !== tu.id);
-                    db.quests = db.quests.filter(x => x.user_id !== tu.id);
+                    db.users = safeFilter(db.users, x => x && x.id !== tu.id);
+                    db.garden_slots = safeFilter(db.garden_slots, x => x && x.user_id !== tu.id);
+                    db.inventory = safeFilter(db.inventory, x => x && x.user_id !== tu.id);
+                    db.user_machines = safeFilter(db.user_machines, x => x && x.user_id !== tu.id);
+                    db.orders = safeFilter(db.orders, x => x && x.user_id !== tu.id);
+                    db.market = safeFilter(db.market, x => x && x.seller_id !== tu.id);
+                    db.daily_quests = safeFilter(db.daily_quests, x => x && x.user_id !== tu.id);
+                    db.friend_helps = safeFilter(db.friend_helps, x => x && x.user_id !== tu.id);
                     this.saveDB(db);
                 }
                 return { ok: true, message: `Đã xóa tài khoản ${targetUsername || tu?.username || ''}!` };

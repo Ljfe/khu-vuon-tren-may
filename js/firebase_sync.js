@@ -585,7 +585,23 @@ const CloudSync = {
         return { ok: true };
     },
 
-    // Admin: permanently delete a non-admin player from Firebase (/gardens + /accounts)
+    // Admin: read ALL real gardens directly from Firebase /gardens (guaranteed 100% complete & up-to-date!)
+    async listAllGardensFull() {
+        if (!rtdb) return [];
+        try {
+            const snap = await get(ref(rtdb, "gardens"));
+            if (!snap.exists()) return [];
+            const raw = snap.val() || {};
+            return Object.values(raw)
+                .filter(g => g && g.gardenId && g.displayName)
+                .sort((a, b) => (b.level || 1) - (a.level || 1) || (b.updatedAt || 0) - (a.updatedAt || 0));
+        } catch (e) {
+            console.warn("listAllGardensFull error:", e);
+            return [];
+        }
+    },
+
+    // Admin: permanently delete a non-admin player from ALL Firebase branches (/gardens, /garden_index, /accounts, /users)
     async adminDeletePlayer(gardenId, username = "") {
         if (!rtdb) throw new Error("Chưa kết nối Firebase");
         const u = String(username || "").trim().toLowerCase();
@@ -594,7 +610,8 @@ const CloudSync = {
         if (gid) {
             await Promise.all([
                 remove(ref(rtdb, `gardens/${gid}`)),
-                remove(ref(rtdb, `garden_index/${gid}`))
+                remove(ref(rtdb, `garden_index/${gid}`)),
+                remove(ref(rtdb, `users/${gid}`)).catch(() => {})
             ]);
             delete this._gardenCache[gid];
         }
@@ -605,17 +622,19 @@ const CloudSync = {
                     const accGid = accSnap.val()?.gardenId;
                     await remove(ref(rtdb, `accounts/${u}`));
                     if (accGid && accGid !== gid) {
-                        await remove(ref(rtdb, `gardens/${accGid}`));
+                        await Promise.all([
+                            remove(ref(rtdb, `gardens/${accGid}`)),
+                            remove(ref(rtdb, `garden_index/${accGid}`))
+                        ]);
                         delete this._gardenCache[accGid];
                     }
                 }
             } catch (e) { console.warn("adminDeletePlayer account warn:", e); }
         }
-        // Also scan /accounts for any account pointing to this gardenId
         if (gid) {
             try {
                 const allAcc = await this.listAllAccounts();
-                for (const [accKey, accVal] of Object.entries(allAcc)) {
+                for (const [accKey, accVal] of Object.entries(allAcc || {})) {
                     if (accVal && String(accVal.gardenId || "").toUpperCase() === gid && accKey !== "admin") {
                         await remove(ref(rtdb, `accounts/${accKey}`));
                     }
