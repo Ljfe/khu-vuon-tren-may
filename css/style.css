@@ -49,7 +49,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 .auth-screen {
     position: fixed;
     inset: 0;
-    background: url('../assets/login_banner.jpg?v=202612251510') center/cover no-repeat;
+    background: url('../assets/login_banner.jpg?v=202612251519') center/cover no-repeat;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -324,7 +324,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     inset: 0;
     width: 100vw;
     height: 100vh;
-    background: url('../assets/sky_bg.png?v=202612251510') center/cover no-repeat;
+    background: url('../assets/sky_bg.png?v=202612251519') center/cover no-repeat;
     z-index: 0;
     overflow: hidden;
 }
@@ -618,27 +618,33 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 
 .visit-banner {
     position: fixed;
-    top: calc(clamp(74px, 9vh, 92px) + env(safe-area-inset-top, 0px));
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
     left: 50%;
     transform: translateX(-50%);
     z-index: 26;
-    background: linear-gradient(180deg, #b86826 0%, #7c3f14 100%);
-    border: 3px solid #f7ca74;
-    border-radius: 999px;
+    background: linear-gradient(180deg, rgba(146, 78, 24, 0.72) 0%, rgba(92, 46, 14, 0.78) 100%);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 2px solid rgba(253, 224, 152, 0.85);
+    border-radius: 22px;
     color: #fffbeb;
-    padding: 7px 16px;
+    padding: 8px 16px;
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 10px;
+    gap: 8px 12px;
     font-family: var(--font-display);
-    font-size: clamp(12.5px, 1.4vw, 15px);
+    font-size: clamp(12px, 1.3vw, 14.5px);
     font-weight: 800;
-    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.85), 0 10px 26px rgba(15, 45, 95, 0.4);
-    max-width: 94vw;
+    text-shadow: 0 1px 2px rgba(40, 18, 4, 0.65);
+    box-shadow: 0 8px 24px rgba(15, 45, 95, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    max-width: min(94vw, 960px);
 }
 .visit-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.visit-actions .btn-glossy {
+    opacity: 0.94;
+}
 
 .garden-id-box {
     display: flex;
@@ -2284,14 +2290,46 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     .slot-pot-wrap { transform: scale(0.62); transform-origin: bottom center; }
     .slot-plant-wrap { bottom: 26px; transform: scale(0.58); transform-origin: bottom center; }
     .slot-timer-pill {
-        font-size: 7.8px;
-        padding: 1px 3px;
+        left: 1px;
+        right: 1px;
+        transform: none;
+        width: auto;
+        max-width: none;
+        text-align: center;
+        font-size: 7.5px;
+        padding: 1px 2px;
         bottom: -6px;
-        max-width: 98%;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-        letter-spacing: -0.2px;
+        letter-spacing: -0.25px;
+    }
+    .visit-banner {
+        width: 96vw;
+        max-width: 96vw;
+        bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+        padding: 7px 9px;
+        gap: 6px;
+        border-radius: 18px;
+        font-size: 11px;
+        line-height: 1.25;
+        text-align: center;
+        background: linear-gradient(180deg, rgba(146, 78, 24, 0.68) 0%, rgba(84, 42, 12, 0.74) 100%);
+    }
+    .visit-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 5px;
+        width: 100%;
+    }
+    .visit-actions .btn-glossy {
+        padding: 5px 6px;
+        min-height: 32px;
+        font-size: 11px;
+        border-radius: 12px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
     .floor-header .btn-glossy {
         font-size: 10px;
