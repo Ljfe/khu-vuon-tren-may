@@ -566,11 +566,11 @@ window.KVTM_DEFAULT_DATA = {
       "unlock_level": 3,
       "price_gold": 720,
       "price_diamonds": 0,
-      "speed_bonus": 17,
-      "exp_bonus": 20,
-      "gold_bonus": 18,
+      "speed_bonus": 11,
+      "exp_bonus": 8,
+      "gold_bonus": 8,
       "bug_bonus": 12,
-      "description": "Đá hoa cương vân cẩm thạch vững chắc, giữ dưỡng chất cực tốt."
+      "description": "Bộ Đá Quý — Đá hoa cương xám xanh chạm viền bạc chắc chắn! (-11% thời gian, +8% Vàng)"
     },
     {
       "code": "agate",
@@ -581,11 +581,11 @@ window.KVTM_DEFAULT_DATA = {
       "unlock_level": 4,
       "price_gold": 920,
       "price_diamonds": 0,
-      "speed_bonus": 20,
-      "exp_bonus": 22,
-      "gold_bonus": 20,
+      "speed_bonus": 12,
+      "exp_bonus": 9,
+      "gold_bonus": 8,
       "bug_bonus": 14,
-      "description": "Đá mã não đỏ cam rực rỡ mang năng lượng mặt trời."
+      "description": "Bộ Đá Quý — Đá mã não vân cam đỏ bóng bẩy! (-12% thời gian, +8% Vàng)"
     },
     {
       "code": "jade_emerald",
@@ -596,11 +596,11 @@ window.KVTM_DEFAULT_DATA = {
       "unlock_level": 5,
       "price_gold": 1250,
       "price_diamonds": 0,
-      "speed_bonus": 24,
-      "exp_bonus": 28,
-      "gold_bonus": 24,
+      "speed_bonus": 14,
+      "exp_bonus": 10,
+      "gold_bonus": 9,
       "bug_bonus": 16,
-      "description": "Ngọc lục bảo phát sáng xanh biếc, thu hút nhiều bọ quý và bướm thần."
+      "description": "Bộ Đá Quý — Ngọc lục bảo xanh biếc cắt giác sang trọng! (-14% thời gian, +9% Vàng)"
     },
     {
       "code": "quartz",
@@ -611,11 +611,11 @@ window.KVTM_DEFAULT_DATA = {
       "unlock_level": 5,
       "price_gold": 1650,
       "price_diamonds": 0,
-      "speed_bonus": 27,
-      "exp_bonus": 32,
-      "gold_bonus": 28,
+      "speed_bonus": 13,
+      "exp_bonus": 9,
+      "gold_bonus": 9,
       "bug_bonus": 18,
-      "description": "Thạch anh tím huyền bí tỏa hào quang tinh thể lấp lánh."
+      "description": "Bộ Đá Quý — Thạch anh hồng tím trong suốt ánh sáng dịu! (-13% thời gian, +9% Vàng)"
     },
     {
       "code": "royal_gold",
@@ -656,11 +656,11 @@ window.KVTM_DEFAULT_DATA = {
       "unlock_level": 7,
       "price_gold": 0,
       "price_diamonds": 28,
-      "speed_bonus": 45,
-      "exp_bonus": 55,
-      "gold_bonus": 52,
+      "speed_bonus": 14,
+      "exp_bonus": 10,
+      "gold_bonus": 10,
       "bug_bonus": 30,
-      "description": "Tạc từ kim cương tinh khiết, tỏa hào quang lấp lánh rực rỡ khắp tầng mây."
+      "description": "Bộ Đá Quý — Kim cương trắng xanh lấp lánh cầu vồng rực rỡ! (-14% thời gian, +10% Vàng)"
     },
     {
       "code": "star_shooting",
@@ -1156,6 +1156,96 @@ window.KVTM_DEFAULT_DATA = {
       "gold_bonus": 48,
       "bug_bonus": 36,
       "description": "Nguyên tố Gió 🌪️ — Cơn lốc xanh ngọc xoáy quanh chậu cuốn theo lá phép thuật!"
+    },
+    {
+      "code": "myth_zeus",
+      "name": "Chậu Thần Sấm Zeus",
+      "tier": "legendary",
+      "color": "#3730a3",
+      "accent": "#fde047",
+      "unlock_level": 7,
+      "price_gold": 0,
+      "price_diamonds": 35,
+      "speed_bonus": 35,
+      "exp_bonus": 30,
+      "gold_bonus": 30,
+      "bug_bonus": 35,
+      "description": "Bộ Thần Thoại VIP — Thần Zeus chibi cầm tia sét vàng uy quyền! (-35% thời gian, +30% Vàng & EXP, +50% chống trộm!)"
+    },
+    {
+      "code": "myth_poseidon",
+      "name": "Chậu Thủy Thần Poseidon",
+      "tier": "legendary",
+      "color": "#0369a1",
+      "accent": "#7dd3fc",
+      "unlock_level": 7,
+      "price_gold": 0,
+      "price_diamonds": 38,
+      "speed_bonus": 37,
+      "exp_bonus": 30,
+      "gold_bonus": 30,
+      "bug_bonus": 36,
+      "description": "Bộ Thần Thoại VIP — Thần biển Poseidon chibi cầm đinh ba vàng! (-37% thời gian, +30% Vàng & EXP, +50% chống trộm!)"
+    },
+    {
+      "code": "myth_hades",
+      "name": "Chậu Minh Vương Hades",
+      "tier": "legendary",
+      "color": "#3b0764",
+      "accent": "#38bdf8",
+      "unlock_level": 8,
+      "price_gold": 0,
+      "price_diamonds": 40,
+      "speed_bonus": 39,
+      "exp_bonus": 30,
+      "gold_bonus": 30,
+      "bug_bonus": 38,
+      "description": "Bộ Thần Thoại VIP — Minh Vương Hades chibi cùng lửa linh hồn xanh! (-39% thời gian, +30% Vàng & EXP, +50% chống trộm!)"
+    },
+    {
+      "code": "myth_athena",
+      "name": "Chậu Nữ Thần Athena",
+      "tier": "legendary",
+      "color": "#f8fafc",
+      "accent": "#eab308",
+      "unlock_level": 8,
+      "price_gold": 0,
+      "price_diamonds": 42,
+      "speed_bonus": 41,
+      "exp_bonus": 30,
+      "gold_bonus": 30,
+      "bug_bonus": 39,
+      "description": "Bộ Thần Thoại VIP — Nữ thần trí tuệ Athena chibi đội mũ giáp vàng! (-41% thời gian, +30% Vàng & EXP, +50% chống trộm!)"
+    },
+    {
+      "code": "myth_apollo",
+      "name": "Chậu Thần Mặt Trời Apollo",
+      "tier": "legendary",
+      "color": "#ea580c",
+      "accent": "#fef08a",
+      "unlock_level": 9,
+      "price_gold": 0,
+      "price_diamonds": 45,
+      "speed_bonus": 43,
+      "exp_bonus": 30,
+      "gold_bonus": 30,
+      "bug_bonus": 40,
+      "description": "Bộ Thần Thoại VIP — Thần Mặt Trời Apollo chibi tỏa hào quang ấm áp! (-43% thời gian, +30% Vàng & EXP, +50% chống trộm!)"
+    },
+    {
+      "code": "event_dragon_tet",
+      "name": "Chậu Kim Long Tài Lộc",
+      "tier": "legendary",
+      "color": "#dc2626",
+      "accent": "#facc15",
+      "unlock_level": 9,
+      "price_gold": 0,
+      "price_diamonds": 48,
+      "speed_bonus": 45,
+      "exp_bonus": 30,
+      "gold_bonus": 30,
+      "bug_bonus": 42,
+      "description": "Sự Kiện Tết VIP — Rồng vàng chibi ôm thỏi vàng và hoa mai rực rỡ! (-45% thời gian, +30% Vàng & EXP, +50% chống trộm!)"
     }
   ],
   "machines": [

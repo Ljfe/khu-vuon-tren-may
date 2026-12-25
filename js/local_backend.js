@@ -34,7 +34,7 @@ const LocalBackend = {
                         if (!existing.has(dp.code)) {
                             db.pots.push(JSON.parse(JSON.stringify(dp)));
                             dirty = true;
-                        } else if (dp.code.startsWith('zodiac_')) {
+                        } else if (dp.code.startsWith('zodiac_') || ['granite', 'agate', 'quartz', 'jade_emerald', 'diamond_pot'].includes(dp.code)) {
                             const ep = existing.get(dp.code);
                             if (ep.speed_bonus !== dp.speed_bonus || ep.gold_bonus !== dp.gold_bonus || ep.exp_bonus !== dp.exp_bonus) {
                                 ep.speed_bonus = dp.speed_bonus;
@@ -539,28 +539,39 @@ const LocalBackend = {
             return { ok: true, success: ok, message: ok ? `Nâng cấp thành công! Chậu đã lên +${cur + 1} ✨` : `Cường hóa thất bại (${rate}%). Chậu giữ nguyên +${cur}.`, state: this._state(db, user) };
         }
 
-        // Progressive Pot Crafting: Basic Pot -> Star Pot -> Zodiac Pot!
+        // Progressive Pot Crafting: Basic -> Gem -> Star -> Zodiac -> Myth/Event VIP!
         if (method === 'POST' && path === '/api/pots/craft') {
             const targetCode = String(body.target_code || '');
             const pot = db.pots.find(p => p.code === targetCode);
             if (!pot) fail('Không tìm thấy công thức chậu này!');
-            const isStar = targetCode.startsWith('star_');
-            const isZodiac = targetCode.startsWith('zodiac_');
-            if (!isStar && !isZodiac) fail('Chậu này không thuộc hệ thống ghép Sao / Hoàng Đạo!');
-
-            const basicPool = ['terracotta', 'bronze', 'ceramic_red', 'silver', 'cloud_blue', 'granite', 'agate'];
+            const gemPool = ['quartz', 'agate', 'granite', 'jade_emerald', 'diamond_pot'];
             const starPool = ['star_shooting', 'star_evening', 'star_morning', 'star_venus', 'star_comet', 'star_bright'];
-            const matPool = isStar ? basicPool : starPool;
-            const goldCost = isStar ? Math.round((pot.price_gold || 1500) * 0.5) : 1800;
-            const stoneCost = isStar ? 2 : 3;
+            const zodiacPool = ['zodiac_aries', 'zodiac_taurus', 'zodiac_gemini', 'zodiac_cancer', 'zodiac_leo', 'zodiac_virgo', 'zodiac_libra', 'zodiac_scorpio', 'zodiac_sagittarius', 'zodiac_capricorn', 'zodiac_aquarius', 'zodiac_pisces'];
+            const mythPool = ['myth_zeus', 'myth_poseidon', 'myth_hades', 'myth_athena', 'myth_apollo', 'event_dragon_tet'];
+            const basicPool = ['terracotta', 'bronze', 'ceramic_red', 'silver', 'cloud_blue', 'royal_gold'];
+
+            const isGem = gemPool.includes(targetCode);
+            const isStar = starPool.includes(targetCode);
+            const isZodiac = zodiacPool.includes(targetCode);
+            const isMyth = mythPool.includes(targetCode);
+            if (!isGem && !isStar && !isZodiac && !isMyth) fail('Chậu này không thuộc hệ thống ghép Đá Quý / Sao / Hoàng Đạo / Thần Thoại!');
+
+            const matPool = isGem ? basicPool : (isStar ? [...basicPool, ...gemPool] : (isZodiac ? starPool : zodiacPool));
+            const goldCost = isGem ? 500 : (isStar ? Math.round((pot.price_gold || 1500) * 0.5) : (isZodiac ? 1800 : 3500));
+            const stoneCost = isGem ? 1 : (isStar ? 2 : (isZodiac ? 3 : 5));
 
             const chosenMat = (body.material_pot && matPool.includes(body.material_pot) && this._getInv(db, uid, 'pot', body.material_pot) > 0)
                 ? body.material_pot
                 : matPool.find(c => this._getInv(db, uid, 'pot', c) > 0);
             if (!chosenMat) {
-                fail(isStar
-                    ? 'Cần ít nhất 1 Chậu Cơ Bản (Đất/Đồng/Gốm/Bạc...) trong Kho để ghép Chậu Sao!'
-                    : 'Cần ít nhất 1 Chậu Sao trong Kho để tiến hóa thành Chậu Hoàng Đạo!');
+                const msgMap = isGem
+                    ? 'Cần ít nhất 1 Chậu Cơ Bản (Đất/Đồng/Gốm/Bạc/Vàng) trong Kho để ghép Chậu Đá Quý!'
+                    : (isStar
+                        ? 'Cần ít nhất 1 Chậu Cơ Bản hoặc Chậu Đá Quý trong Kho để ghép Chậu Sao!'
+                        : (isZodiac
+                            ? 'Cần ít nhất 1 Chậu Sao trong Kho để tiến hóa thành Chậu Hoàng Đạo!'
+                            : 'Cần ít nhất 1 Chậu Hoàng Đạo trong Kho để tiến hóa thành Chậu Thần Thoại VIP!'));
+                fail(msgMap);
             }
             if (user.gold < goldCost) fail(`Cần ${goldCost.toLocaleString()} Vàng để ghép ${pot.name}!`);
             if (this._getInv(db, uid, 'special', 'upgrade_stone') < stoneCost) fail(`Cần ${stoneCost} Đá Sao (kiếm từ Bắt sâu, Đơn hàng, Vòng quay)!`);
@@ -569,7 +580,7 @@ const LocalBackend = {
             this._addInv(db, uid, 'pot', chosenMat, -1);
             this._addInv(db, uid, 'special', 'upgrade_stone', -stoneCost);
             this._addInv(db, uid, 'pot', targetCode, 1);
-            this._addExp(db, user, isZodiac ? 80 : 40);
+            this._addExp(db, user, isMyth ? 150 : (isZodiac ? 80 : (isStar ? 40 : 25)));
             this.saveDB(db);
             return { ok: true, message: `✨ Ghép thành công ${pot.name}! Chậu đã vào Kho Chứa.`, state: this._state(db, user) };
         }

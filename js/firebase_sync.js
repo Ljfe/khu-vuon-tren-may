@@ -353,13 +353,16 @@ const CloudSync = {
             throw new Error("Chậu này đã bị hái trộm 1 lần rồi — không thể hái thêm để giữ hòa khí!");
         }
 
-        // Check Angel Statue on that floor OR any Zodiac Pot (+30% anti-steal) OR Royal Gold / Crystal / Diamond Pot -> 30% chance caught!
+        // Check Myth/VIP Event Pot (50% anti-steal!) OR Angel Statue / Zodiac / Gold / Crystal / Diamond (30% anti-steal!)
         const floorDecor = data.decor?.floors?.[String(slot.floor_index)] || [];
-        const hasGuard = floorDecor.includes("decor_angel") || String(slot.pot_code || "").startsWith("zodiac_") || ["royal_gold", "crystal_prism", "diamond_pot"].includes(slot.pot_code);
+        const potCode = String(slot.pot_code || "");
+        const isMythVip = potCode.startsWith("myth_") || potCode === "event_dragon_tet";
+        const hasGuard = isMythVip || floorDecor.includes("decor_angel") || potCode.startsWith("zodiac_") || ["royal_gold", "crystal_prism", "diamond_pot"].includes(potCode);
+        const guardChance = isMythVip ? 0.50 : 0.30;
         const plantName = typeof plantNameLookup === "function" ? plantNameLookup(slot.plant_code) : slot.plant_code;
         const logs = Array.isArray(data.visitLog) ? data.visitLog.slice(-9) : [];
 
-        if (hasGuard && Math.random() < 0.30) {
+        if (hasGuard && Math.random() < guardChance) {
             this.incStealsUsedToday(gid);
             logs.push({
                 fromId: this.gardenId,

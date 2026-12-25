@@ -49,7 +49,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 .auth-screen {
     position: fixed;
     inset: 0;
-    background: url('../assets/login_banner.jpg?v=202612251852') center/cover no-repeat;
+    background: url('../assets/login_banner.jpg?v=202612251906') center/cover no-repeat;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -324,7 +324,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     inset: 0;
     width: 100vw;
     height: 100vh;
-    background: url('../assets/sky_bg.png?v=202612251852') center/cover no-repeat;
+    background: url('../assets/sky_bg.png?v=202612251906') center/cover no-repeat;
     z-index: 0;
     overflow: hidden;
 }
@@ -2234,6 +2234,14 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 8px;
     padding: 4px 2px 10px;
+}
+.pot-shelf-grid.cols-5 {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.pot-shelf-vip {
+    background: linear-gradient(180deg, #fefce8 0%, #fde68a 100%);
+    border-color: #eab308;
+    box-shadow: 0 8px 22px rgba(234, 179, 8, 0.28);
 }
 .pot-shelf-slot {
     position: relative;
