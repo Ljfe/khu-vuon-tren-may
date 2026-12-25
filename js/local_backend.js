@@ -706,6 +706,12 @@ const LocalBackend = {
             const lvl = this._addExp(db, user, e);
             return { ok: true, level_info: lvl, state: this._state(db, user) };
         }
+        if (method === 'POST' && path === '/api/friends/steal-reward') {
+            const pcode = String(body.plant_code || '');
+            if (pcode) this._addInv(db, uid, 'crop', pcode, 1);
+            const lvl = this._addExp(db, user, Number(body.exp || 15));
+            return { ok: true, level_info: lvl, state: this._state(db, user) };
+        }
         if (method === 'POST' && path === '/api/cloud/import') {
             const cdata = body.cloud_data;
             if (!cdata) fail('Thiếu dữ liệu đám mây');

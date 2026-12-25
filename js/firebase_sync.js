@@ -262,6 +262,75 @@ const CloudSync = {
         return { ok: true, gold: 20, exp: 10 };
     },
 
+    // Daily steal limit tracker: max 3 steals/day per friend
+    _stealKey(friendGid) {
+        const td = new Date().toISOString().slice(0, 10);
+        return `kvtm_fsteal_${this.gardenId}_${friendGid}_${td}`;
+    },
+    getStealsUsedToday(friendGid) {
+        return Number(localStorage.getItem(this._stealKey(friendGid)) || 0);
+    },
+    incStealsUsedToday(friendGid) {
+        const n = this.getStealsUsedToday(friendGid) + 1;
+        localStorage.setItem(this._stealKey(friendGid), String(n));
+        return n;
+    },
+
+    // Co-op Action 3: Steal 1 unit of a blooming crop from a friend (max 1/pot, max 3/day/friend, 30% guard!)
+    async stealFriendCrop(friendGid, slotId, thiefName, plantNameLookup) {
+        if (!rtdb) throw new Error("Chưa kết nối Firebase");
+        if (this.getStealsUsedToday(friendGid) >= 3) {
+            throw new Error("Hôm nay bạn đã hái trộm vườn này đủ 3/3 lượt rồi! Chừa cho bạn ít hoa nhé 😄");
+        }
+        const gRef = ref(rtdb, `gardens/${friendGid}`);
+        const snap = await get(gRef);
+        if (!snap.exists()) throw new Error("Khu vườn bạn bè không còn tồn tại");
+        const data = snap.val();
+        const slots = Array.isArray(data.garden_slots) ? data.garden_slots : Object.values(data.garden_slots || {});
+        const slot = slots.find(s => Number(s.id) === Number(slotId));
+        if (!slot || !slot.plant_code) throw new Error("Chậu này chưa trồng cây!");
+        const now = Date.now() / 1000;
+        if (now < (slot.planted_at || 0) + (slot.grow_duration || 0)) {
+            throw new Error("Hoa chưa chín, chưa thể hái trộm!");
+        }
+        if (slot.stolen_once) {
+            throw new Error("Chậu này đã bị hái trộm 1 lần rồi — không thể hái thêm để giữ hòa khí!");
+        }
+
+        // Check Angel Statue on that floor OR Royal Gold / Crystal / Diamond Pot -> 30% chance caught!
+        const floorDecor = data.decor?.floors?.[String(slot.floor_index)] || [];
+        const hasGuard = floorDecor.includes("decor_angel") || ["royal_gold", "crystal_prism", "diamond_pot"].includes(slot.pot_code);
+        const plantName = typeof plantNameLookup === "function" ? plantNameLookup(slot.plant_code) : slot.plant_code;
+        const logs = Array.isArray(data.visitLog) ? data.visitLog.slice(-9) : [];
+
+        if (hasGuard && Math.random() < 0.30) {
+            this.incStealsUsedToday(friendGid);
+            logs.push({
+                fromId: this.gardenId,
+                fromName: thiefName || "Nhà Vườn",
+                action: `định hái trộm ${plantName} nhưng bị Tượng Thiên Thần / Chậu Quý phát hiện! 🚨`,
+                at: Date.now()
+            });
+            await update(gRef, { visitLog: logs, updatedAt: Date.now() });
+            return { ok: true, caught: true, plantCode: slot.plant_code, plantName };
+        }
+
+        slot.stolen_once = 1;
+        logs.push({
+            fromId: this.gardenId,
+            fromName: thiefName || "Nhà Vườn",
+            action: `lẻn vào hái trộm 1 ${plantName} của bạn! 😈`,
+            at: Date.now()
+        });
+        await update(gRef, {
+            garden_slots: slots,
+            visitLog: logs,
+            updatedAt: Date.now()
+        });
+        this.incStealsUsedToday(friendGid);
+        return { ok: true, caught: false, plantCode: slot.plant_code, plantName, exp: 15 };
+    },
+
     // Helper: SHA-256 hash using Web Crypto API
     async _sha256(str) {
         const buf = new TextEncoder().encode(str);

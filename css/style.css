@@ -49,7 +49,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 .auth-screen {
     position: fixed;
     inset: 0;
-    background: url('../assets/login_banner.jpg?v=202612251454') center/cover no-repeat;
+    background: url('../assets/login_banner.jpg?v=202612251500') center/cover no-repeat;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -324,7 +324,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     inset: 0;
     width: 100vw;
     height: 100vh;
-    background: url('../assets/sky_bg.png?v=202612251454') center/cover no-repeat;
+    background: url('../assets/sky_bg.png?v=202612251500') center/cover no-repeat;
     z-index: 0;
     overflow: hidden;
 }
@@ -1097,6 +1097,36 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     color: #fff;
     box-shadow: 0 3px 10px rgba(22, 163, 74, 0.55);
     animation: pulseBadge 1.35s infinite;
+}
+.slot-timer-pill.steal-pill {
+    background: linear-gradient(180deg, #fb7185, #e11d48);
+    border-color: #fff;
+    color: #fff;
+    box-shadow: 0 3px 10px rgba(225, 29, 72, 0.55);
+    animation: pulseBadge 1.3s infinite;
+}
+.rank-card-1 {
+    border-color: #f59e0b !important;
+    background: linear-gradient(180deg, #fffbeb, #fef3c7) !important;
+}
+.rank-card-2 {
+    border-color: #94a3b8 !important;
+    background: linear-gradient(180deg, #f8fafc, #e2e8f0) !important;
+}
+.rank-card-3 {
+    border-color: #d97706 !important;
+    background: linear-gradient(180deg, #fff7ed, #ffedd5) !important;
+}
+.rank-medal {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    font-weight: 900;
+    flex-shrink: 0;
 }
 
 .slot-water-drop {

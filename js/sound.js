@@ -174,6 +174,20 @@ const SoundFX = {
         this.tone(175, 0.16, 'sawtooth', 0.045, 0.09);
     },
 
+    // Playful sneaky chirp when stealing a flower!
+    playSteal() {
+        this.tone(440, 0.07, 'triangle', 0.08, 0);
+        this.tone(554.37, 0.07, 'triangle', 0.08, 0.06);
+        this.tone(659.25, 0.08, 'triangle', 0.08, 0.12);
+        this.tone(880, 0.15, 'sine', 0.09, 0.18);
+    },
+
+    // Funny busted sound when caught by Angel Statue / Gold Pot!
+    playCaught() {
+        this.tone(310, 0.12, 'sawtooth', 0.06, 0);
+        this.tone(240, 0.18, 'sawtooth', 0.06, 0.11);
+    },
+
     // Gentle fairytale music-box / marimba BGM loop
     startBGM() {
         if (!this.enabled || this.bgmTimer) return;
