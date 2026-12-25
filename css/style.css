@@ -49,7 +49,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 .auth-screen {
     position: fixed;
     inset: 0;
-    background: url('../assets/login_banner.jpg?v=202612252134') center/cover no-repeat;
+    background: url('../assets/login_banner.jpg?v=202612252145') center/cover no-repeat;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -324,7 +324,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     inset: 0;
     width: 100vw;
     height: 100vh;
-    background: url('../assets/sky_bg.png?v=202612252134') center/cover no-repeat;
+    background: url('../assets/sky_bg.png?v=202612252145') center/cover no-repeat;
     z-index: 0;
     overflow: hidden;
 }
@@ -2182,6 +2182,90 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     100% { opacity: 0; transform: translate(-50%, -68px) scale(0.95); }
 }
 
+/* ================= FAIRYTALE SKY CASTLE, CENTERED BEANSTALK & COMPACT FLOOR MEDALLIONS ================= */
+.sky-backdrop {
+    background: linear-gradient(180deg,
+        #1e88e5 0%,
+        #38bdf8 34%,
+        #7dd3fc 66%,
+        #bae6fd 84%,
+        #fef0c7 100%) !important;
+}
+.distant-fairy-castle {
+    position: absolute;
+    top: clamp(78px, 11vh, 130px);
+    right: clamp(24px, 7vw, 120px);
+    width: clamp(130px, 16vw, 220px);
+    height: auto;
+    opacity: 0.72;
+    pointer-events: none;
+    z-index: 0;
+}
+/* Center-Axis Giant Magical Beanstalk weaving behind all cloud islands! */
+.garden-column {
+    padding-left: 0 !important;
+}
+.beanstalk-spine {
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    width: clamp(128px, 15vw, 196px) !important;
+    z-index: 1 !important;
+    opacity: 0.96;
+}
+.floors-container {
+    position: relative;
+    z-index: 2;
+}
+/* Compact Cute Round Wooden Floor Badge (hover/tap for buffs!) */
+.floor-medallion-badge {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    border: 2px solid #fde68a;
+    background: linear-gradient(180deg, #b45309 0%, #78350f 100%);
+    color: #fffbeb;
+    font-family: var(--font-display);
+    font-size: 12px;
+    font-weight: 900;
+    box-shadow: 0 3px 0 #451a03, inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    cursor: pointer;
+    transition: transform 0.14s ease;
+}
+.floor-medallion-badge:hover {
+    transform: scale(1.07);
+}
+.fm-buff-dot {
+    font-size: 10px;
+    margin-left: 1px;
+}
+/* Snug pot seating into the 6 soft dimples of the 2.5D Fluffy Cloud Island */
+.cloud-floor .slots-row {
+    transform: translateY(6px);
+}
+@media (max-width: 600px) {
+    .distant-fairy-castle {
+        width: 112px;
+        right: 10px;
+        top: 128px;
+        opacity: 0.58;
+    }
+    .beanstalk-spine {
+        left: 50% !important;
+        transform: translateX(-50%) !important;
+        width: 28vw !important;
+    }
+    .floor-medallion-badge {
+        font-size: 10.5px;
+        padding: 2px 7px;
+    }
+    .cloud-floor .slots-row {
+        transform: translateY(4px);
+    }
+}
+
 /* ================= MOBILE BATTERY & THERMAL OPTIMIZATION (.game-paused & .battery-saver) ================= */
 body.game-paused .garden-viewport *,
 body.game-paused .sky-backdrop *,
@@ -2490,7 +2574,7 @@ body.battery-saver .bloom-fx-wrap {
 }
 .beanstalk-repeat-mid {
     width: 100%;
-    background-image: url('../assets/sprites/beanstalk_segment.png?v=202612252134');
+    background-image: url('../assets/sprites/beanstalk_segment.png?v=202612252145');
     background-repeat: repeat-y;
     background-size: 100% auto;
     background-position: top center;

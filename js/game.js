@@ -198,7 +198,7 @@ const DECOR_CATALOG = [
         code: 'decor_windchime',
         name: 'Chuông Gió Pha Lê Vỏ Sò',
         slot: 'hang_left',
-        img: 'assets/decor/decor_windchime.png?v=202612252134',
+        img: 'assets/decor/decor_windchime.png?v=202612252145',
         price: 300,
         buff: '+5% EXP tầng mây',
         shortBuff: '+5% EXP',
@@ -208,7 +208,7 @@ const DECOR_CATALOG = [
         code: 'decor_lantern',
         name: 'Đèn Lồng Đỏ Viền Vàng',
         slot: 'hang_right',
-        img: 'assets/decor/decor_lantern.png?v=202612252134',
+        img: 'assets/decor/decor_lantern.png?v=202612252145',
         price: 350,
         buff: '+5% Vàng thu hoạch',
         shortBuff: '+5% Vàng',
@@ -218,7 +218,7 @@ const DECOR_CATALOG = [
         code: 'decor_angel',
         name: 'Tượng Thiên Thần Ôm Sao',
         slot: 'edge',
-        img: 'assets/decor/decor_angel.png?v=202612252134',
+        img: 'assets/decor/decor_angel.png?v=202612252145',
         price: 550,
         buff: '-5% Thời gian lớn',
         shortBuff: '-5% Giờ lớn',
@@ -228,7 +228,7 @@ const DECOR_CATALOG = [
         code: 'decor_butterfly',
         name: 'Đàn Bướm Phát Sáng',
         slot: 'fly',
-        img: 'assets/decor/decor_butterfly.png?v=202612252134',
+        img: 'assets/decor/decor_butterfly.png?v=202612252145',
         price: 480,
         buff: '+5% Tỉ lệ Bọ & EXP',
         shortBuff: '+5% Bọ',
@@ -589,7 +589,7 @@ const Game = {
 
     formatRichGold(text) {
         const safe = String(text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-        return safe.replace(/🪙|💰|🟡/g, '<img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />');
+        return safe.replace(/🪙|💰|🟡/g, '<img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />');
     },
 
     toast(msg, type = 'success') {
@@ -823,7 +823,7 @@ const Game = {
                 ${Sprites.plant(p, 3, 30)}
                 <div class="seed-chip-info">
                     <span class="seed-chip-name">${p.name}${ownedSeeds > 0 ? `<span class="seed-chip-owned">x${ownedSeeds}</span>` : ''}</span>
-                    <span class="seed-chip-price">${locked ? `🔒 Cấp ${p.unlock_level}` : (ownedSeeds > 0 ? `🎒 Có x${ownedSeeds} • ⏱${p.grow_time}s` : `<img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />${p.seed_price} • ⏱${p.grow_time}s`)}</span>
+                    <span class="seed-chip-price">${locked ? `🔒 Cấp ${p.unlock_level}` : (ownedSeeds > 0 ? `🎒 Có x${ownedSeeds} • ⏱${p.grow_time}s` : `<img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />${p.seed_price} • ⏱${p.grow_time}s`)}</span>
                 </div>
             </div>`;
         }).join('');
@@ -884,7 +884,7 @@ const Game = {
             <div class="cloud-floor cloud-floor-locked">
                 ${Sprites.cloudIsland(nextNum, true)}
                 <h3>☁️ Tầng Mây ${nextNum} (Đang Khóa)</h3>
-                <p>Mở thêm 6 vị trí đặt chậu mới trên cây đậu thần! Yêu cầu: <strong>Cấp ${reqLvl}</strong> & <strong><img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />${cost.toLocaleString('vi-VN')} Vàng</strong>${stones > 0 ? ` & <strong>✨ ${stones} Đá Sao</strong>` : ''}</p>
+                <p>Mở thêm 6 vị trí đặt chậu mới trên cây đậu thần! Yêu cầu: <strong>Cấp ${reqLvl}</strong> & <strong><img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />${cost.toLocaleString('vi-VN')} Vàng</strong>${stones > 0 ? ` & <strong>✨ ${stones} Đá Sao</strong>` : ''}</p>
                 <button class="btn-glossy ${canUnlock ? 'btn-amber' : 'btn-gray'} btn-sm" onclick="Game.unlockFloor()">
                     🔓 Mở Khóa Tầng Mây ${nextNum}
                 </button>
@@ -916,17 +916,20 @@ const Game = {
             if (d.slot === 'edge') return `<img src="${d.img}" alt="${d.name}" class="cloud-decor-edge" loading="lazy" decoding="async" draggable="false" />`;
             return `<img src="${d.img}" alt="${d.name}" class="cloud-decor-fly" loading="lazy" decoding="async" draggable="false" />`;
         }).join('');
+        const buffSummary = decors.length > 0 ? decors.map(d => d.shortBuff || d.buff).join(' • ') : 'Chưa gắn đồ trang trí';
         return `
             ${Sprites.cloudIsland(fl + 1, false)}
             ${decorHtml}
             <div class="floor-header">
-                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                    <span class="floor-badge">🌿 Tầng Mây ${fl + 1}</span>
-                    ${decors.length > 0 ? `<span class="floor-decor-buffs">🎀 ${decors.map(d => d.shortBuff || d.buff).join(' • ')}</span>` : ''}
-                </div>
+                <button type="button" class="floor-medallion-badge ${decors.length > 0 ? 'has-buff' : ''}"
+                        title="Tầng Mây ${fl + 1} • ${buffSummary}"
+                        onclick="Game.toast('🌿 Tầng Mây ${fl + 1}: ${buffSummary}', 'info')">
+                    <span class="fm-leaf">🌿</span><span class="fm-num">T${fl + 1}</span>
+                    ${decors.length > 0 ? '<span class="fm-buff-dot" aria-hidden="true">🎀</span>' : ''}
+                </button>
                 ${!isVisiting && emptyPotsOnFloor > 0 && this.selectedSeed ? `
                     <button class="btn-glossy btn-green btn-xs" data-action="plant-all">
-                        🌱 Gieo nhanh tất cả chậu trống
+                        🌱 Gieo nhanh
                     </button>
                 ` : ''}
             </div>
@@ -1192,8 +1195,8 @@ const Game = {
             const res = await API.post('/api/garden/harvest', { slot_id: slotId, harvest_all: false });
             SoundFX.playHarvest();
             this.spawnFloatText(slotId, `✨ +${res.level_info?.exp_gained || 10} EXP`);
-            this.spawnFlyToHUD(slotId, 'assets/ui/icon_exp.png?v=202612252134', 'hud-exp-pill');
-            this.spawnFlyToHUD(slotId, 'assets/ui/icon_gold.png?v=202612252134', 'hud-gold-pill');
+            this.spawnFlyToHUD(slotId, 'assets/ui/icon_exp.png?v=202612252145', 'hud-exp-pill');
+            this.spawnFlyToHUD(slotId, 'assets/ui/icon_gold.png?v=202612252145', 'hud-gold-pill');
             this.applyState(res.state);
             if (window.CloudSync && CloudSync.ready) CloudSync.pushNow(this.state);
             this.toast(res.message);
@@ -1244,8 +1247,8 @@ const Game = {
             readyIds.slice(0, 6).forEach((sid, idx) => {
                 setTimeout(() => {
                     SoundFX.playHarvest();
-                    this.spawnFlyToHUD(sid, 'assets/ui/icon_exp.png?v=202612252134', 'hud-exp-pill');
-                    this.spawnFlyToHUD(sid, 'assets/ui/icon_gold.png?v=202612252134', 'hud-gold-pill');
+                    this.spawnFlyToHUD(sid, 'assets/ui/icon_exp.png?v=202612252145', 'hud-exp-pill');
+                    this.spawnFlyToHUD(sid, 'assets/ui/icon_gold.png?v=202612252145', 'hud-gold-pill');
                 }, idx * 80);
             });
             if (readyIds.length === 0) SoundFX.playHarvest();
@@ -1275,8 +1278,8 @@ const Game = {
             const res = await API.post('/api/garden/catch-bug', { slot_id: slotId });
             SoundFX.playHarvest();
             this.spawnFloatText(slotId, '✨ Bắt sâu thành công!');
-            this.spawnFlyToHUD(slotId, 'assets/ui/icon_gold.png?v=202612252134', 'hud-gold-pill');
-            this.spawnFlyToHUD(slotId, 'assets/ui/icon_exp.png?v=202612252134', 'hud-exp-pill');
+            this.spawnFlyToHUD(slotId, 'assets/ui/icon_gold.png?v=202612252145', 'hud-gold-pill');
+            this.spawnFlyToHUD(slotId, 'assets/ui/icon_exp.png?v=202612252145', 'hud-exp-pill');
             this.applyState(res.state);
             if (window.CloudSync && CloudSync.ready) CloudSync.pushNow(this.state);
             this.toast(res.message);
@@ -1299,7 +1302,7 @@ const Game = {
                 s.bug_type = null;
                 this.patchSlotDOM(s, false);
                 this.spawnFloatText(s.id, '🦋 +Vàng & Đá!');
-                this.spawnFlyToHUD(s.id, 'assets/ui/icon_gold.png?v=202612252134', 'hud-gold-pill');
+                this.spawnFlyToHUD(s.id, 'assets/ui/icon_gold.png?v=202612252145', 'hud-gold-pill');
             }
             if (window.CloudSync) CloudSync._bugGuardUntil = Date.now() + 6000;
             const res = await API.post('/api/garden/catch-bug', { catch_all: true });
@@ -1329,7 +1332,7 @@ const Game = {
     openPotPicker(slotId) {
         const myPots = (this.state.inventory || []).filter(i => i.item_type === 'pot' && i.quantity > 0);
         this.activeModal = null;
-        document.getElementById('modal-title').innerHTML = '<img src="assets/sprites/pot_royal_gold.png?v=202612252134" alt="" class="ui-inline-icon" /> Chọn Chậu Đặt Lên Tầng Mây';
+        document.getElementById('modal-title').innerHTML = '<img src="assets/sprites/pot_royal_gold.png?v=202612252145" alt="" class="ui-inline-icon" /> Chọn Chậu Đặt Lên Tầng Mây';
         let body = '';
         if (myPots.length === 0) {
             body = `
@@ -1352,7 +1355,7 @@ const Game = {
                     <div class="item-tags">
                         <span class="tag tag-green">⚡ +${pot?.speed_bonus || 0}% Tốc độ</span>
                         <span class="tag tag-blue">⭐ +${pot?.exp_bonus || 0}% EXP</span>
-                        <span class="tag tag-amber"><img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />+${pot?.gold_bonus || 0}% Vàng</span>
+                        <span class="tag tag-amber"><img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />+${pot?.gold_bonus || 0}% Vàng</span>
                     </div>
                     <button class="btn-glossy btn-green btn-sm" onclick="Game.placePot(${slotId}, '${item.item_code}')">Đặt Chậu Này</button>
                 </div>`;
@@ -1392,7 +1395,7 @@ const Game = {
         const haveCharm = this.getInvQty('special', 'lucky_charm');
 
         this.activeModal = null;
-        document.getElementById('modal-title').innerHTML = `<img src="assets/sprites/pot_royal_gold.png?v=202612252134" alt="" class="ui-inline-icon" /> ${pot?.name || 'Chậu Cây'} ${curLvl > 0 ? `(+${curLvl})` : ''}`;
+        document.getElementById('modal-title').innerHTML = `<img src="assets/sprites/pot_royal_gold.png?v=202612252145" alt="" class="ui-inline-icon" /> ${pot?.name || 'Chậu Cây'} ${curLvl > 0 ? `(+${curLvl})` : ''}`;
 
         let plantSection = '';
         if (plant) {
@@ -1419,7 +1422,7 @@ const Game = {
                 <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">
                     ${this.state.catalog.plants.filter(p => this.state.user.level >= p.unlock_level).slice(0, 8).map(p => `
                         <button class="btn-glossy btn-green btn-xs" onclick="Game.plantSeed(${slotId}, '${p.code}'); Game.closeModal()">
-                            ${p.name} (<img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />${p.seed_price})
+                            ${p.name} (<img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />${p.seed_price})
                         </button>
                     `).join('')}
                 </div>
@@ -1438,15 +1441,15 @@ const Game = {
                     <div class="item-tags" style="margin-top:4px;">
                         <span class="tag tag-green">⚡ Tổng tốc độ: +${(pot?.speed_bonus || 0) + curLvl * 4}%</span>
                         <span class="tag tag-blue">⭐ Tổng EXP: +${(pot?.exp_bonus || 0) + curLvl * 6}%</span>
-                        <span class="tag tag-amber"><img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />Tổng Vàng: +${(pot?.gold_bonus || 0) + curLvl * 5}%</span>
+                        <span class="tag tag-amber"><img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />Tổng Vàng: +${(pot?.gold_bonus || 0) + curLvl * 5}%</span>
                     </div>
                 </div>
             </div>
             ${curLvl < maxLvl ? `
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;font-weight:800;color:#6b3b1f;margin:8px 0;">
-                    <span>Chi phí: <strong><img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />${upGold}</strong></span>
+                    <span>Chi phí: <strong><img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />${upGold}</strong></span>
                     <span style="display:inline-flex;align-items:center;gap:4px;">
-                        <img src="assets/ui/item_star_stone.png?v=202612252134" width="22" height="22" alt="Đá" />
+                        <img src="assets/ui/item_star_stone.png?v=202612252145" width="22" height="22" alt="Đá" />
                         <strong>${upStone} Đá Sao</strong> (Có: ${haveStone})
                     </span>
                     <span>• Tỉ lệ: <strong>${baseRate}%</strong></span>
@@ -1454,7 +1457,7 @@ const Game = {
                 <div style="display:flex;flex-wrap:wrap;gap:8px;">
                     <button class="btn-glossy btn-amber btn-sm" onclick="Game.upgradePot(${slotId}, false)">🔨 Nâng Cấp Thường (${baseRate}%)</button>
                     <button class="btn-glossy btn-purple btn-sm" onclick="Game.upgradePot(${slotId}, true)">
-                        <img src="assets/ui/item_magic_dust.png?v=202612252134" width="20" height="20" alt="Bụi phép" />
+                        <img src="assets/ui/item_magic_dust.png?v=202612252145" width="20" height="20" alt="Bụi phép" />
                         Dùng Bụi Phép (+20% • Có: ${haveCharm})
                     </button>
                 </div>
@@ -1600,7 +1603,7 @@ const Game = {
         let html = `
         <div class="sub-tabs">
             <button class="sub-tab ${tab === 'collection' ? 'active' : ''}" onclick="Game.openModal('shop','collection')">📚 Thư Viện Chậu</button>
-            <button class="sub-tab ${tab === 'pots' ? 'active' : ''}" onclick="Game.openModal('shop','pots')"><img src="assets/sprites/pot_royal_gold.png?v=202612252134" alt="" class="ui-inline-icon" /> Chậu Cây</button>
+            <button class="sub-tab ${tab === 'pots' ? 'active' : ''}" onclick="Game.openModal('shop','pots')"><img src="assets/sprites/pot_royal_gold.png?v=202612252145" alt="" class="ui-inline-icon" /> Chậu Cây</button>
             <button class="sub-tab ${tab === 'seeds' ? 'active' : ''}" onclick="Game.openModal('shop','seeds')">🌱 Danh Mục Hạt Giống</button>
             <button class="sub-tab ${tab === 'decor' ? 'active' : ''}" onclick="Game.openModal('shop','decor')">🎀 Trang Trí Mây</button>
             <button class="sub-tab ${tab === 'special' ? 'active' : ''}" onclick="Game.openModal('shop','special')">✨ Vật Phẩm Hỗ Trợ</button>
@@ -1640,7 +1643,7 @@ const Game = {
                     </div>
                     ${owned
                         ? `<button class="btn-glossy ${isOn ? 'btn-red' : 'btn-green'} btn-sm" onclick="CloudDecor.toggleFloor(${targetFl}, '${d.code}')">${isOn ? `Tháo khỏi Tầng ${targetFl + 1}` : `🎀 Gắn lên Tầng ${targetFl + 1}`}</button>`
-                        : `<button class="btn-glossy btn-amber btn-sm" onclick="CloudDecor.buy('${d.code}')">Mua Trang Trí (<img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />${d.price})</button>`}
+                        : `<button class="btn-glossy btn-amber btn-sm" onclick="CloudDecor.buy('${d.code}')">Mua Trang Trí (<img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />${d.price})</button>`}
                 </div>`;
             }).join('') + `</div>`;
             return html;
@@ -1668,7 +1671,7 @@ const Game = {
             </div>`;
             html += `<div class="cards-grid">` + filtered.map(pot => {
                 const locked = lvl < pot.unlock_level;
-                const priceStr = pot.price_diamonds > 0 ? `💎 ${pot.price_diamonds}` : `<img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />${pot.price_gold}`;
+                const priceStr = pot.price_diamonds > 0 ? `💎 ${pot.price_diamonds}` : `<img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />${pot.price_gold}`;
                 const elem = Sprites.getPotElement(pot);
                 return `
                 <div class="item-card">
@@ -1683,7 +1686,7 @@ const Game = {
                         ${elem.label ? `<span class="tag tag-purple">${elem.label}</span>` : ''}
                         <span class="tag tag-green">⚡ +${pot.speed_bonus}% Tốc độ</span>
                         <span class="tag tag-blue">⭐ +${pot.exp_bonus}% EXP</span>
-                        <span class="tag tag-amber"><img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />+${pot.gold_bonus}% Vàng</span>
+                        <span class="tag tag-amber"><img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />+${pot.gold_bonus}% Vàng</span>
                         <span class="tag tag-purple">🦋 +${pot.bug_bonus}% Bọ</span>
                     </div>
                     <button class="btn-glossy ${locked ? 'btn-gray' : 'btn-amber'} btn-sm" ${locked ? 'disabled' : ''} onclick="Game.buyShopItem('pot','${pot.code}',1)">
@@ -1693,8 +1696,8 @@ const Game = {
             }).join('') + `</div>`;
         } else if (tab === 'special') {
             const specials = [
-                { code: 'fertilizer', name: 'Phân Bón Thần Kỳ', desc: `Giảm ngay ${cfg.fertilizer_speedup_percent}% thời gian lớn của cây.`, price: `<img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />${cfg.fertilizer_price_gold}` },
-                { code: 'upgrade_stone', name: 'Đá Nâng Cấp Chậu', desc: 'Nguyên liệu cường hóa chậu cây lên +1 đến +5.', price: `<img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />${cfg.upgrade_stone_price_gold}` },
+                { code: 'fertilizer', name: 'Phân Bón Thần Kỳ', desc: `Giảm ngay ${cfg.fertilizer_speedup_percent}% thời gian lớn của cây.`, price: `<img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />${cfg.fertilizer_price_gold}` },
+                { code: 'upgrade_stone', name: 'Đá Nâng Cấp Chậu', desc: 'Nguyên liệu cường hóa chậu cây lên +1 đến +5.', price: `<img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />${cfg.upgrade_stone_price_gold}` },
                 { code: 'lucky_charm', name: 'Cỏ 4 Lá May Mắn', desc: 'Tăng thêm +20% tỉ lệ thành công khi cường hóa chậu.', price: `💎 ${cfg.lucky_charm_price_diamonds}` },
             ];
             html += `<div class="cards-grid">` + specials.map(sp => `
@@ -1741,8 +1744,8 @@ const Game = {
                     <div class="item-tags">
                         ${p.category === 'legendary' ? '<span class="tag tag-purple">✨ Phép Thuật</span>' : ''}
                         ${ownedSeeds > 0 ? `<span class="tag tag-green">🎒 Kho: x${ownedSeeds}</span>` : ''}
-                        <span class="tag tag-amber">Hạt: <img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />${p.seed_price}</span>
-                        <span class="tag tag-green">Bán: <img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />${p.sell_price} x${p.harvest_yield}</span>
+                        <span class="tag tag-amber">Hạt: <img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />${p.seed_price}</span>
+                        <span class="tag tag-green">Bán: <img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />${p.sell_price} x${p.harvest_yield}</span>
                         <span class="tag tag-blue">⏱ ${p.grow_time}s</span>
                         <span class="tag tag-purple">+${p.exp_reward} EXP</span>
                     </div>
@@ -1769,7 +1772,7 @@ const Game = {
         const shelves = [
             {
                 title: '💎 Bộ Chậu Đá Quý (5 Chậu)',
-                subtitle: 'Ghép từ: 1 Chậu Cơ Bản + 500<img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />+ 1 Đá Sao • Giảm 11%–14% thời gian, +8%–10% Vàng',
+                subtitle: 'Ghép từ: 1 Chậu Cơ Bản + 500<img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />+ 1 Đá Sao • Giảm 11%–14% thời gian, +8%–10% Vàng',
                 codes: ['quartz', 'agate', 'granite', 'jade_emerald', 'diamond_pot'],
                 tierType: 'gem',
                 cols: 5,
@@ -1783,21 +1786,21 @@ const Game = {
             },
             {
                 title: '♈ Bộ Hoàng Đạo 1 (6 Cung Đầu)',
-                subtitle: 'Tiến hóa từ: 1 Chậu Sao + 1.800<img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />+ 3 Đá Sao • Giảm 25%–30% thời gian, +20% Vàng & EXP, +30% chống trộm',
+                subtitle: 'Tiến hóa từ: 1 Chậu Sao + 1.800<img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />+ 3 Đá Sao • Giảm 25%–30% thời gian, +20% Vàng & EXP, +30% chống trộm',
                 codes: ['zodiac_aries', 'zodiac_taurus', 'zodiac_gemini', 'zodiac_cancer', 'zodiac_leo', 'zodiac_virgo'],
                 tierType: 'zodiac',
                 cols: 6,
             },
             {
                 title: '♎ Bộ Hoàng Đạo 2 (6 Cung Sau)',
-                subtitle: 'Tiến hóa từ: 1 Chậu Sao + 1.800<img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />+ 3 Đá Sao • Giảm 31%–35% thời gian, +20% Vàng & EXP, +30% chống trộm',
+                subtitle: 'Tiến hóa từ: 1 Chậu Sao + 1.800<img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />+ 3 Đá Sao • Giảm 31%–35% thời gian, +20% Vàng & EXP, +30% chống trộm',
                 codes: ['zodiac_libra', 'zodiac_scorpio', 'zodiac_sagittarius', 'zodiac_capricorn', 'zodiac_aquarius', 'zodiac_pisces'],
                 tierType: 'zodiac',
                 cols: 6,
             },
             {
                 title: '👑 Bộ Thần Thoại & Sự Kiện VIP (6 Chậu Siêu Cấp)',
-                subtitle: 'Tiến hóa từ: 1 Chậu Hoàng Đạo + 3.500<img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />+ 5 Đá Sao • Giảm 35%–45% thời gian, +30% Vàng & EXP, +50% chống trộm!',
+                subtitle: 'Tiến hóa từ: 1 Chậu Hoàng Đạo + 3.500<img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />+ 5 Đá Sao • Giảm 35%–45% thời gian, +30% Vàng & EXP, +50% chống trộm!',
                 codes: ['myth_zeus', 'myth_poseidon', 'myth_hades', 'myth_athena', 'myth_apollo', 'event_dragon_tet'],
                 tierType: 'myth',
                 cols: 6,
@@ -1812,7 +1815,7 @@ const Game = {
         <div class="pot-collection-banner">
             <div>
                 <strong>📚 Thư Viện Sưu Tầm Chậu Quý Hiếm: ${ownedTypes} / ${allCodes.length} mẫu (5 Kệ)</strong>
-                <div style="font-size:12px;color:#fef3c7;margin-top:2px;">Đá Sao hiện có: <strong>✨ x${stones}</strong> • Vàng: <strong><img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />${(this.state.user.gold || 0).toLocaleString()}</strong></div>
+                <div style="font-size:12px;color:#fef3c7;margin-top:2px;">Đá Sao hiện có: <strong>✨ x${stones}</strong> • Vàng: <strong><img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />${(this.state.user.gold || 0).toLocaleString()}</strong></div>
             </div>
             <button class="btn-glossy btn-amber btn-xs" onclick="Game.openModal('shop','special')">✨ Mua Đá Sao</button>
         </div>`;
@@ -1844,9 +1847,9 @@ const Game = {
                             ${owned ? `<span class="shelf-qty-badge">x${qty}</span>` : `<span class="shelf-lock-badge">🔒</span>`}
                             <div class="shelf-pot-art">${Sprites.pot(pot, 0, 66)}</div>
                             <div class="shelf-pot-name">${pot.name.replace('Chậu ', '')}</div>
-                            <div class="shelf-pot-stats">⚡-${pot.speed_bonus}% • <img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />+${pot.gold_bonus}%${guardTxt}</div>
+                            <div class="shelf-pot-stats">⚡-${pot.speed_bonus}% • <img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />+${pot.gold_bonus}%${guardTxt}</div>
                             <button class="btn-glossy ${owned ? 'btn-blue' : (shelf.tierType === 'myth' ? 'btn-gold' : 'btn-green')} btn-xs shelf-craft-btn" onclick="Game.craftRarePot('${code}')">
-                                ✨ Ghép (${goldCost}<img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />)
+                                ✨ Ghép (${goldCost}<img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />)
                             </button>
                         </div>`;
                     }).join('')}
@@ -1923,7 +1926,7 @@ const Game = {
                 <div style="flex:1;min-width:0;">
                     <div class="item-card-title" style="font-size:16px;">${plant.name}</div>
                     <div class="item-card-sub" style="margin-top:3px;">
-                        Đơn giá: <strong><img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />${plant.seed_price.toLocaleString('vi-VN')}</strong> / hạt
+                        Đơn giá: <strong><img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />${plant.seed_price.toLocaleString('vi-VN')}</strong> / hạt
                     </div>
                     <div style="font-size:12px;font-weight:800;color:#15803d;margin-top:2px;">
                         🎒 Đang có trong kho: <strong>x${owned}</strong> • Vàng hiện có: <strong>${(this.state.user.gold || 0).toLocaleString('vi-VN')}</strong>
@@ -1987,7 +1990,7 @@ const Game = {
         totalEl.classList.toggle('insufficient', !enough);
         totalEl.innerHTML = `
             <span>Tổng thanh toán:</span>
-            <span><img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />${total.toLocaleString('vi-VN')} ${!enough ? '(Thiếu Vàng!)' : ''}</span>`;
+            <span><img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />${total.toLocaleString('vi-VN')} ${!enough ? '(Thiếu Vàng!)' : ''}</span>`;
         confirmBtn.disabled = !enough;
     },
 
@@ -2014,9 +2017,9 @@ const Game = {
             <div class="sub-tabs" style="margin:0;">
                 <button class="sub-tab ${tab === 'crops' ? 'active' : ''}" onclick="Game.openModal('warehouse','crops')">🌸 Nông Sản</button>
                 <button class="sub-tab ${tab === 'products' ? 'active' : ''}" onclick="Game.openModal('warehouse','products')">🧁 Thành Phẩm</button>
-                <button class="sub-tab ${tab === 'other' ? 'active' : ''}" onclick="Game.openModal('warehouse','other')"><img src="assets/sprites/pot_royal_gold.png?v=202612252134" alt="" class="ui-inline-icon" /> Chậu & Hỗ Trợ</button>
+                <button class="sub-tab ${tab === 'other' ? 'active' : ''}" onclick="Game.openModal('warehouse','other')"><img src="assets/sprites/pot_royal_gold.png?v=202612252145" alt="" class="ui-inline-icon" /> Chậu & Hỗ Trợ</button>
             </div>
-            <button class="btn-glossy btn-blue btn-sm" onclick="Game.upgradeWarehouse()">⬆️ Mở Rộng Kho (+${cfg.warehouse_upgrade_step} chỗ • <img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />${cfg.warehouse_upgrade_cost})</button>
+            <button class="btn-glossy btn-blue btn-sm" onclick="Game.upgradeWarehouse()">⬆️ Mở Rộng Kho (+${cfg.warehouse_upgrade_step} chỗ • <img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />${cfg.warehouse_upgrade_cost})</button>
         </div>`;
 
         if (items.length === 0) {
@@ -2040,8 +2043,8 @@ const Game = {
                 </div>
                 ${sellPrice > 0 ? `
                 <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                    <button class="btn-glossy btn-amber btn-xs" onclick="Game.sellItem('${it.item_type}','${it.item_code}',1)">Bán 1 (<img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />${sellPrice})</button>
-                    <button class="btn-glossy btn-green btn-xs" onclick="Game.sellItem('${it.item_type}','${it.item_code}',${it.quantity})">Bán hết (<img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />${sellPrice * it.quantity})</button>
+                    <button class="btn-glossy btn-amber btn-xs" onclick="Game.sellItem('${it.item_type}','${it.item_code}',1)">Bán 1 (<img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />${sellPrice})</button>
+                    <button class="btn-glossy btn-green btn-xs" onclick="Game.sellItem('${it.item_type}','${it.item_code}',${it.quantity})">Bán hết (<img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />${sellPrice * it.quantity})</button>
                     <button class="btn-glossy btn-blue btn-xs" onclick="Game.promptMarketList('${it.item_type}','${it.item_code}',${it.quantity},${sellPrice})">🏪 Bày Chợ</button>
                 </div>` : ''}
             </div>`;
@@ -2114,7 +2117,7 @@ const Game = {
                             </div>
                         </div>
                         <button class="btn-glossy ${locked ? 'btn-gray' : 'btn-amber'} btn-sm" ${locked ? 'disabled' : ''} onclick="Game.buildMachine('${m.code}')">
-                            ${locked ? `🔒 Cấp ${m.unlock_level}` : `🔨 Xây Máy (<img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />${m.build_cost})`}
+                            ${locked ? `🔒 Cấp ${m.unlock_level}` : `🔨 Xây Máy (<img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />${m.build_cost})`}
                         </button>
                     </div>
                 </div>`;
@@ -2147,7 +2150,7 @@ const Game = {
                             ${Sprites.itemIcon('product', r.code, this.state.catalog, 42)}
                             <div>
                                 <div class="item-card-title">${r.name}</div>
-                                <div class="item-card-sub">⏱ ${r.craft_time}s • Bán <img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />${r.sell_price} • +${r.exp_reward} EXP</div>
+                                <div class="item-card-sub">⏱ ${r.craft_time}s • Bán <img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />${r.sell_price} • +${r.exp_reward} EXP</div>
                             </div>
                         </div>
                         <div class="item-tags">
@@ -2225,7 +2228,7 @@ const Game = {
                         <div>
                             <div class="item-card-title">${o.is_airship ? '🎈 ' : ''}${o.npc_name}</div>
                             <div class="item-card-sub">
-                                Phần thưởng: <strong><img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />${o.reward_gold}</strong> • <strong>⭐ +${o.reward_exp} EXP</strong>
+                                Phần thưởng: <strong><img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />${o.reward_gold}</strong> • <strong>⭐ +${o.reward_exp} EXP</strong>
                                 ${o.reward_diamonds > 0 ? ` • <strong>💎 +${o.reward_diamonds}</strong>` : ''}
                                 ${o.is_airship ? ' • <strong>🔷 +2 Đá Nâng Cấp</strong>' : ''}
                             </div>
@@ -2268,8 +2271,8 @@ const Game = {
             }
             for (let i = 0; i < 5; i++) {
                 setTimeout(() => {
-                    this.spawnFlyToHUD(0, 'assets/ui/icon_gold.png?v=202612252134', 'hud-gold-pill');
-                    if (i % 2 === 0) this.spawnFlyToHUD(0, 'assets/ui/icon_exp.png?v=202612252134', 'hud-exp-pill');
+                    this.spawnFlyToHUD(0, 'assets/ui/icon_gold.png?v=202612252145', 'hud-gold-pill');
+                    if (i % 2 === 0) this.spawnFlyToHUD(0, 'assets/ui/icon_exp.png?v=202612252145', 'hud-exp-pill');
                 }, i * 95);
             }
         } catch (e) { SoundFX.playError(); this.toast(e.message, 'error'); }
@@ -2302,8 +2305,8 @@ const Game = {
                     </div>
                 </div>
                 ${isMine
-                    ? `<button class="btn-glossy btn-red btn-xs" onclick="Game.cancelMarket(${m.id})">Thu Hồi (<img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />${m.total_price})</button>`
-                    : `<button class="btn-glossy btn-green btn-sm" onclick="Game.buyMarket(${m.id})">Mua Ngay (<img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />${m.total_price})</button>`}
+                    ? `<button class="btn-glossy btn-red btn-xs" onclick="Game.cancelMarket(${m.id})">Thu Hồi (<img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />${m.total_price})</button>`
+                    : `<button class="btn-glossy btn-green btn-sm" onclick="Game.buyMarket(${m.id})">Mua Ngay (<img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />${m.total_price})</button>`}
             </div>`;
         }).join('') + `</div>`;
         return html;
@@ -2512,7 +2515,7 @@ const Game = {
         return `
         <div class="sub-tabs">
             <button class="tab-btn ${tab === 'level' ? 'active' : ''}" onclick="Game.lbTab='level'; Game.renderModalContent()">⭐ Top Cấp Độ</button>
-            <button class="tab-btn ${tab === 'gold' ? 'active' : ''}" onclick="Game.lbTab='gold'; Game.renderModalContent()"><img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />Đại Gia Mây</button>
+            <button class="tab-btn ${tab === 'gold' ? 'active' : ''}" onclick="Game.lbTab='gold'; Game.renderModalContent()"><img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />Đại Gia Mây</button>
         </div>` + sorted.slice(0, 20).map((g, idx) => {
             const isMe = g.gardenId === myGid;
             const rankClass = idx < 3 ? `rank-card-${idx + 1}` : '';
@@ -2529,7 +2532,7 @@ const Game = {
                         <div>
                             <div class="item-card-title">${g.displayName} ${isMe ? '<span class="tag tag-amber">Bạn</span>' : ''} <code style="font-size:11px;color:#7c4a21;">#${g.gardenId}</code></div>
                             <div class="item-card-sub">
-                                <strong>Cấp ${g.level || 1}</strong> (${g.exp || 0} EXP) • <strong><img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />${(g.gold || 0).toLocaleString('vi-VN')}</strong>
+                                <strong>Cấp ${g.level || 1}</strong> (${g.exp || 0} EXP) • <strong><img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />${(g.gold || 0).toLocaleString('vi-VN')}</strong>
                                 ${ready > 0 ? ` • <span class="tag tag-green">🌸 ${ready} chín</span>` : ''}
                                 ${bugs > 0 ? ` • <span class="tag" style="background:#fee2e2;color:#b91c1c;">🐛 ${bugs} sâu</span>` : ''}
                             </div>
@@ -2549,7 +2552,7 @@ const Game = {
         }
         return `
         <p style="font-size:12.5px;font-weight:800;color:#6b3b1f;margin-bottom:10px;">
-            🌐 Danh sách Nhà Vườn trực tuyến (${list.length}) — Ghé thăm để <strong>💧 Tưới nước hộ (+20<img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />, +10 EXP)</strong> & <strong>🥅 Bắt sâu hộ (+30<img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />, +15 EXP)</strong> tối đa 5 lượt/ngày mỗi bạn!
+            🌐 Danh sách Nhà Vườn trực tuyến (${list.length}) — Ghé thăm để <strong>💧 Tưới nước hộ (+20<img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />, +10 EXP)</strong> & <strong>🥅 Bắt sâu hộ (+30<img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />, +15 EXP)</strong> tối đa 5 lượt/ngày mỗi bạn!
         </p>` + list.map((g, idx) => {
             const isMe = g.gardenId === myGid;
             const bugs = g.stats?.bugsCount || 0;
@@ -2563,7 +2566,7 @@ const Game = {
                         <div>
                             <div class="item-card-title">${g.displayName} ${isMe ? '<span class="tag tag-amber">Vườn của bạn</span>' : ''} <code style="font-size:11px;color:#7c4a21;">#${g.gardenId}</code></div>
                             <div class="item-card-sub">
-                                Cấp ${g.level || 1} • ☁️ ${g.floors_unlocked || 2} tầng • <img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />${(g.gold || 0).toLocaleString('vi-VN')}
+                                Cấp ${g.level || 1} • ☁️ ${g.floors_unlocked || 2} tầng • <img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />${(g.gold || 0).toLocaleString('vi-VN')}
                                 ${bugs > 0 ? ` • <span class="tag" style="background:#fee2e2;color:#b91c1c;">🐛 ${bugs} sâu bọ</span>` : ''}
                                 ${ready > 0 ? ` • <span class="tag tag-green">🌸 ${ready} hoa chín</span>` : ''}
                             </div>
@@ -2703,7 +2706,7 @@ const Game = {
             this.patchSlotDOM(target, true);
             SoundFX.playSteal();
             this.spawnFloatText(target.id, `🖐️ +1 ${res.plantName} & +15 EXP!`);
-            this.spawnFlyToHUD(target.id, 'assets/ui/icon_exp.png?v=202612252134', 'hud-exp-pill');
+            this.spawnFlyToHUD(target.id, 'assets/ui/icon_exp.png?v=202612252145', 'hud-exp-pill');
             this.toast(`😈 Hái trộm thành công +1 ${res.plantName} vào Kho & +15 EXP!`);
             API.post('/api/friends/steal-reward', { plant_code: res.plantCode, exp: res.exp }).then(rew => {
                 if (rew?.state) {
@@ -2735,8 +2738,8 @@ const Game = {
             this.updateVisitBanner();
             SoundFX.playWater();
             this.spawnFloatText(target.id, '💧 -15% giờ • +20🪙');
-            this.spawnFlyToHUD(target.id, 'assets/ui/icon_gold.png?v=202612252134', 'hud-gold-pill');
-            this.spawnFlyToHUD(target.id, 'assets/ui/icon_exp.png?v=202612252134', 'hud-exp-pill');
+            this.spawnFlyToHUD(target.id, 'assets/ui/icon_gold.png?v=202612252145', 'hud-gold-pill');
+            this.spawnFlyToHUD(target.id, 'assets/ui/icon_exp.png?v=202612252145', 'hud-exp-pill');
             this.toast(`💧 Đã tưới nước hộ ${this.visitingFriend.owner.display_name}! Nhận +20🪙 & +10 EXP!`);
             API.post('/api/friends/coop-reward', { gold: res.gold, exp: res.exp, drop_stone: false }).then(rew => {
                 if (rew?.state) {
@@ -2767,8 +2770,8 @@ const Game = {
             this.updateVisitBanner();
             SoundFX.playHarvest();
             this.spawnFloatText(target.id, res.dropStone ? '🥅 +30🪙 & +1 Đá Sao!' : '🥅 +30🪙 & +15 EXP!');
-            this.spawnFlyToHUD(target.id, 'assets/ui/icon_gold.png?v=202612252134', 'hud-gold-pill');
-            this.spawnFlyToHUD(target.id, 'assets/ui/icon_exp.png?v=202612252134', 'hud-exp-pill');
+            this.spawnFlyToHUD(target.id, 'assets/ui/icon_gold.png?v=202612252145', 'hud-gold-pill');
+            this.spawnFlyToHUD(target.id, 'assets/ui/icon_exp.png?v=202612252145', 'hud-exp-pill');
             this.toast(`🥅 Bắt sâu hộ thành công! Nhận +30🪙, +15 EXP${res.dropStone ? ' & +1 Đá Sao!' : '!'}`);
             API.post('/api/friends/coop-reward', { gold: res.gold, exp: res.exp, drop_stone: res.dropStone }).then(rew => {
                 if (rew?.state) {
@@ -2800,7 +2803,7 @@ const Game = {
             <div style="font-size:48px;margin-bottom:8px;">🎁🌤️</div>
             <h3 style="font-family:var(--font-display);font-size:22px;color:#5c2e14;">Chuỗi Điểm Danh: ${u.daily_streak} Ngày</h3>
             <p style="font-weight:700;color:#7c5233;margin:8px 0 18px;">
-                Quà hôm nay: <strong><img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />+${nextGold} Vàng</strong>, <strong>💎 +${cfg.daily_diamond_reward} Kim Cương</strong> & <strong>🧪 +2 Phân Bón Thần Kỳ</strong>!
+                Quà hôm nay: <strong><img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />+${nextGold} Vàng</strong>, <strong>💎 +${cfg.daily_diamond_reward} Kim Cương</strong> & <strong>🧪 +2 Phân Bón Thần Kỳ</strong>!
             </p>
             <button class="btn-glossy ${u.daily_available ? 'btn-green' : 'btn-gray'}" ${u.daily_available ? '' : 'disabled'} onclick="Game.claimDaily()">
                 ${u.daily_available ? '✨ Nhận Quà Điểm Danh Hôm Nay' : '✅ Đã Điểm Danh Hôm Nay'}
@@ -2825,7 +2828,7 @@ const Game = {
                 <div class="order-head">
                     <div>
                         <div class="item-card-title">${q.title}</div>
-                        <div class="item-card-sub">Tiến độ: <strong>${q.progress} / ${q.target}</strong> • Thưởng: <img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />${q.reward_gold} & 💎${q.reward_diamonds}</div>
+                        <div class="item-card-sub">Tiến độ: <strong>${q.progress} / ${q.target}</strong> • Thưởng: <img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />${q.reward_gold} & 💎${q.reward_diamonds}</div>
                     </div>
                     <button class="btn-glossy ${q.claimed ? 'btn-gray' : (done ? 'btn-green' : 'btn-gray')} btn-sm"
                             ${(!done || q.claimed) ? 'disabled' : ''} onclick="Game.claimQuest(${q.id})">
@@ -2847,7 +2850,7 @@ const Game = {
 
     buildWheelHTML() {
         const cost = this.state.config.wheel_spin_cost_gold || 200;
-        const labels = ['<img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />150 Vàng', '<img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />450 Vàng', '<img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />900 Vàng Lớn', '💎 4 Kim Cương', '💎 10 Kim Cương', '🧪 3 Phân Bón', '🔷 2 Đá Nâng Cấp', '<img src="assets/sprites/pot_cloud_blue.png?v=202612252134" alt="" class="ui-inline-icon" />Chậu Mây Xanh'];
+        const labels = ['<img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />150 Vàng', '<img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />450 Vàng', '<img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />900 Vàng Lớn', '💎 4 Kim Cương', '💎 10 Kim Cương', '🧪 3 Phân Bón', '🔷 2 Đá Nâng Cấp', '<img src="assets/sprites/pot_cloud_blue.png?v=202612252145" alt="" class="ui-inline-icon" />Chậu Mây Xanh'];
         return `
         <div class="wheel-wrap">
             <div class="wheel-stage">
@@ -2855,7 +2858,7 @@ const Game = {
                 <div id="wheel-disc" class="wheel-disc" style="transform:rotate(${this.wheelAngle}deg)"></div>
             </div>
             <button id="btn-spin-wheel" class="btn-glossy btn-amber" onclick="Game.spinWheel()">
-                🎡 Quay Ngay (<img src="assets/ui/icon_gold.png?v=202612252134" alt="Vàng" class="gold-icon" />${cost} Vàng)
+                🎡 Quay Ngay (<img src="assets/ui/icon_gold.png?v=202612252145" alt="Vàng" class="gold-icon" />${cost} Vàng)
             </button>
             <div class="wheel-legend">
                 ${labels.map((l, i) => `<div>• Ô ${i + 1}: ${l}</div>`).join('')}
