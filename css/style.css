@@ -49,7 +49,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 .auth-screen {
     position: fixed;
     inset: 0;
-    background: url('../assets/login_banner.jpg?v=202612251347') center/cover no-repeat;
+    background: url('../assets/login_banner.jpg?v=202612251417') center/cover no-repeat;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -324,7 +324,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     inset: 0;
     width: 100vw;
     height: 100vh;
-    background: url('../assets/sky_bg.png?v=202612251347') center/cover no-repeat;
+    background: url('../assets/sky_bg.png?v=202612251417') center/cover no-repeat;
     z-index: 0;
     overflow: hidden;
 }
@@ -585,6 +585,10 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 .btn-round-hud.btn-admin {
     background: linear-gradient(180deg, #d8b4fe 0%, #9333ea 55%, #581c87 100%);
 }
+.btn-round-hud.btn-sync {
+    background: linear-gradient(180deg, #7dd3fc 0%, #0284c7 55%, #0369a1 100%);
+    box-shadow: 0 4px 0 #0c4a6e, 0 6px 14px rgba(2, 132, 199, 0.3);
+}
 .btn-round-hud.btn-logout {
     background: linear-gradient(180deg, #fca5a5 0%, #ef4444 55%, #b91c1c 100%);
     box-shadow: 0 4px 0 #7f1d1d, 0 6px 14px rgba(185, 28, 28, 0.3);
@@ -614,22 +618,46 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 
 .visit-banner {
     position: fixed;
-    top: 84px;
+    top: calc(clamp(74px, 9vh, 92px) + env(safe-area-inset-top, 0px));
     left: 50%;
     transform: translateX(-50%);
     z-index: 26;
-    background: linear-gradient(180deg, #0ea5e9, #0369a1);
-    border: 3px solid #fff;
+    background: linear-gradient(180deg, #b86826 0%, #7c3f14 100%);
+    border: 3px solid #f7ca74;
     border-radius: 999px;
-    color: #fff;
-    padding: 7px 18px;
+    color: #fffbeb;
+    padding: 7px 16px;
     display: flex;
     align-items: center;
-    gap: 14px;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    font-family: var(--font-display);
+    font-size: clamp(12.5px, 1.4vw, 15px);
     font-weight: 800;
-    box-shadow: 0 10px 26px rgba(2, 60, 120, 0.42);
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.85), 0 10px 26px rgba(15, 45, 95, 0.4);
+    max-width: 94vw;
 }
-.visit-actions { display: flex; gap: 8px; }
+.visit-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+
+.garden-id-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 16px;
+    border-radius: 18px;
+    background: linear-gradient(180deg, #fffbeb, #fef3c7);
+    border: 2.5px solid #f59e0b;
+    margin-bottom: 12px;
+}
+.garden-id-code {
+    font-family: var(--font-display);
+    font-size: 26px;
+    font-weight: 900;
+    letter-spacing: 4px;
+    color: #9a3412;
+}
 
 /* ================= FLOATING ROYAL AIRSHIP ================= */
 .sky-airship-btn {

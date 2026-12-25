@@ -2,9 +2,58 @@
 const AuthUI = {
     switchTab(tab) {
         document.querySelectorAll('.auth-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+        const qf = document.getElementById('quick-form');
+        if (qf) qf.classList.toggle('hidden', tab !== 'quick');
         document.getElementById('login-form').classList.toggle('hidden', tab !== 'login');
         document.getElementById('register-form').classList.toggle('hidden', tab !== 'register');
         this.showError('');
+    },
+
+    async handleQuickStart(e) {
+        e.preventDefault();
+        this.showError('');
+        const displayName = (document.getElementById('quick-name')?.value || '').trim();
+        if (!displayName) {
+            this.showError('Hãy nhập Tên Nhà Vườn của bạn!');
+            return;
+        }
+        const uname = 'sky_' + Math.random().toString(36).slice(2, 8);
+        const pass = 'kvtm_' + Math.random().toString(36).slice(2, 10);
+        try {
+            const res = await API.post('/api/auth/register', { username: uname, display_name: displayName, password: pass });
+            API.setToken(res.token);
+            SoundFX.playFanfare();
+            Game.enterGame(res.state);
+            const gid = window.CloudSync ? CloudSync.getOrCreateGardenId(res.state.user.username) : '';
+            Game.toast(`🌤️ Chào mừng ${displayName}! Mã ID vườn của bạn: ${gid}`);
+        } catch (err) {
+            SoundFX.playError();
+            this.showError(err.message);
+        }
+    },
+
+    async handleRestoreById() {
+        this.showError('');
+        const gid = (document.getElementById('quick-restore-id')?.value || '').trim().toUpperCase();
+        if (!window.CloudSync) {
+            this.showError('Đang tải kết nối đám mây Firebase, vui lòng thử lại sau 1 giây!');
+            return;
+        }
+        try {
+            const cdata = await CloudSync.fetchGarden(gid);
+            const uname = 'sync_' + gid.toLowerCase() + '_' + Math.random().toString(36).slice(2, 5);
+            const reg = await API.post('/api/auth/register', { username: uname, display_name: cdata.displayName || 'Nhà Vườn', password: 'sync_pass_123' });
+            API.setToken(reg.token);
+            CloudSync.setGardenId(gid, reg.state.user.username);
+            if (cdata.decor) CloudDecor.save(cdata.decor);
+            const imp = await API.post('/api/cloud/import', { cloud_data: cdata });
+            SoundFX.playFanfare();
+            Game.enterGame(imp.state);
+            Game.toast(`☁️ Đã khôi phục thành công vườn "${cdata.displayName}" (Mã: ${gid})!`);
+        } catch (err) {
+            SoundFX.playError();
+            this.showError(err.message);
+        }
     },
 
     fillDemo(u, p) {
@@ -62,6 +111,12 @@ const AuthUI = {
     async logout() {
         try { await API.post('/api/auth/logout'); } catch (e) {}
         API.setToken('');
+        if (window.CloudSync) {
+            CloudSync.stopMyListener();
+            CloudSync.stopFriendListener();
+            CloudSync.gardenId = '';
+        }
+        localStorage.removeItem('kvtm_garden_id');
         Game.stopTimers();
         document.getElementById('game-screen').classList.add('hidden');
         document.getElementById('auth-screen').classList.remove('hidden');
@@ -75,7 +130,7 @@ const DECOR_CATALOG = [
         code: 'decor_windchime',
         name: 'Chuông Gió Pha Lê Vỏ Sò',
         slot: 'hang_left',
-        img: 'assets/decor/decor_windchime.png?v=202612251347',
+        img: 'assets/decor/decor_windchime.png?v=202612251417',
         price: 300,
         buff: '+5% EXP tầng mây',
         shortBuff: '+5% EXP',
@@ -85,7 +140,7 @@ const DECOR_CATALOG = [
         code: 'decor_lantern',
         name: 'Đèn Lồng Đỏ Viền Vàng',
         slot: 'hang_right',
-        img: 'assets/decor/decor_lantern.png?v=202612251347',
+        img: 'assets/decor/decor_lantern.png?v=202612251417',
         price: 350,
         buff: '+5% Vàng thu hoạch',
         shortBuff: '+5% Vàng',
@@ -95,7 +150,7 @@ const DECOR_CATALOG = [
         code: 'decor_angel',
         name: 'Tượng Thiên Thần Ôm Sao',
         slot: 'edge',
-        img: 'assets/decor/decor_angel.png?v=202612251347',
+        img: 'assets/decor/decor_angel.png?v=202612251417',
         price: 550,
         buff: '-5% Thời gian lớn',
         shortBuff: '-5% Giờ lớn',
@@ -105,7 +160,7 @@ const DECOR_CATALOG = [
         code: 'decor_butterfly',
         name: 'Đàn Bướm Phát Sáng',
         slot: 'fly',
-        img: 'assets/decor/decor_butterfly.png?v=202612251347',
+        img: 'assets/decor/decor_butterfly.png?v=202612251417',
         price: 480,
         buff: '+5% Tỉ lệ Bọ & EXP',
         shortBuff: '+5% Bọ',
@@ -170,6 +225,7 @@ const CloudDecor = {
         this.save(data);
         Game.renderGarden();
         Game.renderModalContent();
+        if (window.CloudSync && Game.state) CloudSync.schedulePush(Game.state);
     },
     getFloorDecor(floorIdx) {
         const data = this.load();
@@ -215,6 +271,7 @@ const Game = {
 
     enterGame(state) {
         this.visitingFriend = null;
+        this.cloudFriends = [];
         document.getElementById('auth-screen').classList.add('hidden');
         document.getElementById('game-screen').classList.remove('hidden');
         document.getElementById('visit-banner').classList.add('hidden');
@@ -226,6 +283,7 @@ const Game = {
         }
         this.renderQuickSeeds();
         this.startTimers();
+        this.initCloudSyncForUser();
         if (!this._resizeBound) {
             this._resizeBound = true;
             let rzTimer = null;
@@ -268,6 +326,39 @@ const Game = {
         return Date.now() / 1000 + this.serverOffset;
     },
 
+    initCloudSyncForUser() {
+        const tryStart = () => {
+            if (!window.CloudSync || !this.state?.user) return false;
+            const gid = CloudSync.getOrCreateGardenId(this.state.user.username);
+            CloudSync.pushNow(this.state);
+            CloudSync.listenMyGarden(gid, (remote) => {
+                if (!remote || !this.state || this.visitingFriend) return;
+                // Only apply remote slot updates if friend watered or caught a bug
+                if (Array.isArray(remote.garden_slots) && remote.garden_slots.length === this.state.garden_slots.length) {
+                    let changed = false;
+                    for (const rs of remote.garden_slots) {
+                        const local = this.state.garden_slots.find(s => Number(s.id) === Number(rs.id));
+                        if (local && (local.has_bug !== rs.has_bug || local.watered !== rs.watered || Math.abs((local.grow_duration || 0) - (rs.grow_duration || 0)) > 0.5)) {
+                            local.has_bug = rs.has_bug;
+                            local.bug_type = rs.bug_type || null;
+                            local.watered = rs.watered;
+                            local.grow_duration = rs.grow_duration;
+                            changed = true;
+                        }
+                    }
+                    if (changed) {
+                        CloudSync._isApplyingRemote = true;
+                        this.renderGarden();
+                        this.renderHUD();
+                        CloudSync._isApplyingRemote = false;
+                    }
+                }
+            });
+            return true;
+        };
+        if (!tryStart()) setTimeout(tryStart, 900);
+    },
+
     applyState(st) {
         if (!st) return;
         this.state = st;
@@ -279,6 +370,9 @@ const Game = {
         this.renderQuickSeeds();
         if (this.activeModal) {
             this.renderModalContent();
+        }
+        if (window.CloudSync && !this.visitingFriend) {
+            CloudSync.schedulePush(st);
         }
     },
 
@@ -641,8 +735,10 @@ const Game = {
             timerHtml = `<div class="slot-timer-pill" style="background:rgba(120,75,30,0.72);">${potObj ? potObj.name.replace('Chậu ', '') : 'Trống'}</div>`;
         }
 
-        const bugHtml = (!isVisiting && slot.has_bug)
-            ? `<button class="slot-bug-btn" onclick="event.stopPropagation(); Game.catchBug(${slot.id})" title="Bấm để bắt bọ/bướm nhận thưởng!">${Sprites.bug(slot.bug_type || 'butterfly', 36)}</button>`
+        const bugHtml = slot.has_bug
+            ? (isVisiting
+                ? `<button class="slot-bug-btn" onclick="event.stopPropagation(); Game.helpBugVisitedFriend(${slot.id})" title="Bấm bắt sâu hộ bạn bè (+30🪙 & +15 EXP)!">${Sprites.bug(slot.bug_type || 'caterpillar', 42)}</button>`
+                : `<button class="slot-bug-btn" onclick="event.stopPropagation(); Game.catchBug(${slot.id})" title="Bấm để bắt sâu/bọ nhận thưởng!">${Sprites.bug(slot.bug_type || 'caterpillar', 42)}</button>`)
             : '';
 
         const potGearHtml = (!isVisiting && !slot.plant_code)
@@ -653,8 +749,12 @@ const Game = {
             ? `<span class="slot-water-drop" title="Đã tưới nước">💧</span>`
             : '';
 
+        const clickHandler = isVisiting
+            ? (plantObj && !g.ready ? `Game.helpWaterVisitedFriend(${slot.id})` : '')
+            : `Game.onSlotClick(${slot.id})`;
+
         return `
-        <div class="garden-slot" data-slot-id="${slot.id}" onclick="${isVisiting ? '' : `Game.onSlotClick(${slot.id})`}">
+        <div class="garden-slot" data-slot-id="${slot.id}" onclick="${clickHandler}">
             <div class="slot-visual">
                 ${bugHtml}
                 ${potGearHtml}
@@ -774,8 +874,8 @@ const Game = {
             const res = await API.post('/api/garden/harvest', { slot_id: slotId, harvest_all: false });
             SoundFX.playHarvest();
             this.spawnFloatText(slotId, `✨ +${res.level_info?.exp_gained || 10} EXP`);
-            this.spawnFlyToHUD(slotId, 'assets/ui/icon_exp.png?v=202612251347', 'hud-exp-pill');
-            this.spawnFlyToHUD(slotId, 'assets/ui/icon_gold.png?v=202612251347', 'hud-gold-pill');
+            this.spawnFlyToHUD(slotId, 'assets/ui/icon_exp.png?v=202612251417', 'hud-exp-pill');
+            this.spawnFlyToHUD(slotId, 'assets/ui/icon_gold.png?v=202612251417', 'hud-gold-pill');
             this.applyState(res.state);
             this.toast(res.message);
             if (res.level_info?.leveled_up) {
@@ -824,8 +924,8 @@ const Game = {
             readyIds.slice(0, 6).forEach((sid, idx) => {
                 setTimeout(() => {
                     SoundFX.playHarvest();
-                    this.spawnFlyToHUD(sid, 'assets/ui/icon_exp.png?v=202612251347', 'hud-exp-pill');
-                    this.spawnFlyToHUD(sid, 'assets/ui/icon_gold.png?v=202612251347', 'hud-gold-pill');
+                    this.spawnFlyToHUD(sid, 'assets/ui/icon_exp.png?v=202612251417', 'hud-exp-pill');
+                    this.spawnFlyToHUD(sid, 'assets/ui/icon_gold.png?v=202612251417', 'hud-gold-pill');
                 }, idx * 80);
             });
             if (readyIds.length === 0) SoundFX.playHarvest();
@@ -846,8 +946,8 @@ const Game = {
             const res = await API.post('/api/garden/catch-bug', { slot_id: slotId });
             SoundFX.playHarvest();
             this.spawnFloatText(slotId, '✨ Bắt sâu thành công!');
-            this.spawnFlyToHUD(slotId, 'assets/ui/icon_gold.png?v=202612251347', 'hud-gold-pill');
-            this.spawnFlyToHUD(slotId, 'assets/ui/icon_exp.png?v=202612251347', 'hud-exp-pill');
+            this.spawnFlyToHUD(slotId, 'assets/ui/icon_gold.png?v=202612251417', 'hud-gold-pill');
+            this.spawnFlyToHUD(slotId, 'assets/ui/icon_exp.png?v=202612251417', 'hud-exp-pill');
             this.applyState(res.state);
             this.toast(res.message);
         } catch (e) {
@@ -869,7 +969,7 @@ const Game = {
                 const res = await API.post('/api/garden/catch-bug', { slot_id: s.id });
                 lastState = res.state;
                 this.spawnFloatText(s.id, '🦋 +Vàng & Đá!');
-                this.spawnFlyToHUD(s.id, 'assets/ui/icon_gold.png?v=202612251347', 'hud-gold-pill');
+                this.spawnFlyToHUD(s.id, 'assets/ui/icon_gold.png?v=202612251417', 'hud-gold-pill');
                 caught++;
             } catch (e) {}
         }
@@ -1013,7 +1113,7 @@ const Game = {
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;font-weight:800;color:#6b3b1f;margin:8px 0;">
                     <span>Chi phí: <strong>🪙 ${upGold}</strong></span>
                     <span style="display:inline-flex;align-items:center;gap:4px;">
-                        <img src="assets/ui/item_star_stone.png?v=202612251347" width="22" height="22" alt="Đá" />
+                        <img src="assets/ui/item_star_stone.png?v=202612251417" width="22" height="22" alt="Đá" />
                         <strong>${upStone} Đá Sao</strong> (Có: ${haveStone})
                     </span>
                     <span>• Tỉ lệ: <strong>${baseRate}%</strong></span>
@@ -1021,7 +1121,7 @@ const Game = {
                 <div style="display:flex;flex-wrap:wrap;gap:8px;">
                     <button class="btn-glossy btn-amber btn-sm" onclick="Game.upgradePot(${slotId}, false)">🔨 Nâng Cấp Thường (${baseRate}%)</button>
                     <button class="btn-glossy btn-purple btn-sm" onclick="Game.upgradePot(${slotId}, true)">
-                        <img src="assets/ui/item_magic_dust.png?v=202612251347" width="20" height="20" alt="Bụi phép" />
+                        <img src="assets/ui/item_magic_dust.png?v=202612251417" width="20" height="20" alt="Bụi phép" />
                         Dùng Bụi Phép (+20% • Có: ${haveCharm})
                     </button>
                 </div>
@@ -1130,8 +1230,13 @@ const Game = {
                 bodyEl.innerHTML = this.buildMarketHTML();
                 break;
             case 'friends':
-                titleEl.textContent = '👥 Bảng Xếp Hạng & Thăm Vườn Hàng Xóm';
+                titleEl.textContent = '👥 Danh Sách Nhà Vườn & Ghé Thăm Bạn Bè';
                 bodyEl.innerHTML = this.buildFriendsHTML();
+                this.loadCloudFriends();
+                break;
+            case 'sync':
+                titleEl.textContent = '☁️ Tài Khoản Đám Mây & Đồng Bộ PC ↔ iPhone';
+                bodyEl.innerHTML = this.buildSyncHTML();
                 break;
             case 'daily':
                 titleEl.textContent = '🎁 Điểm Danh Hàng Ngày';
@@ -1593,8 +1698,8 @@ const Game = {
             }
             for (let i = 0; i < 5; i++) {
                 setTimeout(() => {
-                    this.spawnFlyToHUD(0, 'assets/ui/icon_gold.png?v=202612251347', 'hud-gold-pill');
-                    if (i % 2 === 0) this.spawnFlyToHUD(0, 'assets/ui/icon_exp.png?v=202612251347', 'hud-exp-pill');
+                    this.spawnFlyToHUD(0, 'assets/ui/icon_gold.png?v=202612251417', 'hud-gold-pill');
+                    if (i % 2 === 0) this.spawnFlyToHUD(0, 'assets/ui/icon_exp.png?v=202612251417', 'hud-exp-pill');
                 }, i * 95);
             }
         } catch (e) { SoundFX.playError(); this.toast(e.message, 'error'); }
@@ -1651,58 +1756,218 @@ const Game = {
         } catch (e) { SoundFX.playError(); this.toast(e.message, 'error'); }
     },
 
+    buildSyncHTML() {
+        const gid = window.CloudSync ? CloudSync.getOrCreateGardenId(this.state?.user?.username) : '------';
+        const connected = !!(window.CloudSync && CloudSync.ready);
+        return `
+        <div class="garden-id-box">
+            <div>
+                <div style="font-size:12px;font-weight:800;color:#78350f;">🔑 MÃ ID KHU VƯỜN CỦA BẠN (PC ↔ iPhone)</div>
+                <div class="garden-id-code" id="my-garden-id-text">${gid}</div>
+                <div style="font-size:11.5px;font-weight:800;color:${connected ? '#15803d' : '#b91c1c'};">
+                    ${connected ? '🟢 Đang đồng bộ thời gian thực với Firebase Cloud' : '🔴 Chưa kết nối Firebase (đang lưu dự phòng localStorage)'}
+                </div>
+            </div>
+            <button class="btn-glossy btn-gold btn-sm" onclick="Game.copyGardenId('${gid}')">📋 Copy Mã ID</button>
+        </div>
+
+        <div class="item-card" style="margin-bottom:12px;">
+            <div class="item-card-title">📱 Nhập Mã ID từ thiết bị khác để đồng bộ chung 1 vườn</div>
+            <p class="item-card-sub">Nhập mã 6 ký tự từ máy tính hoặc iPhone để tải toàn bộ tầng mây, chậu, hoa và đồ trang trí về máy này!</p>
+            <div style="display:flex;gap:8px;margin-top:6px;">
+                <input type="text" id="sync-restore-input" placeholder="Nhập Mã ID 6 ký tự (VD: ${gid})" maxlength="6"
+                       style="flex:1;padding:9px 12px;border-radius:14px;border:2px solid #dfb46e;font-weight:900;text-transform:uppercase;font-size:15px;" />
+                <button class="btn-glossy btn-green btn-sm" onclick="Game.syncRestoreGarden()">☁️ Khôi Phục Vườn</button>
+            </div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <button class="btn-cloud btn-sm" onclick="Game.forceCloudBackup()">⬆️ Lưu Đám Mây Ngay</button>
+            <span style="font-size:12px;font-weight:800;color:#7c5233;">Nhà vườn: <strong>${this.state?.user?.display_name}</strong></span>
+        </div>`;
+    },
+
+    copyGardenId(gid) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(gid).catch(() => {});
+        }
+        SoundFX.playCoin();
+        this.toast(`📋 Đã copy Mã ID vườn: ${gid}!`);
+    },
+
+    async forceCloudBackup() {
+        if (!window.CloudSync) return;
+        const ok = await CloudSync.pushNow(this.state);
+        if (ok) {
+            SoundFX.playFanfare();
+            this.toast('☁️ Đã đồng bộ toàn bộ khu vườn lên Firebase!');
+        } else {
+            this.toast('Không thể kết nối Firebase lúc này', 'error');
+        }
+    },
+
+    async syncRestoreGarden() {
+        const gid = (document.getElementById('sync-restore-input')?.value || '').trim().toUpperCase();
+        if (!window.CloudSync) return;
+        try {
+            const cdata = await CloudSync.fetchGarden(gid);
+            CloudSync.setGardenId(gid, this.state.user.username);
+            if (cdata.decor) CloudDecor.save(cdata.decor);
+            const imp = await API.post('/api/cloud/import', { cloud_data: cdata });
+            SoundFX.playFanfare();
+            this.closeModal();
+            this.applyState(imp.state);
+            this.initCloudSyncForUser();
+            this.toast(`☁️ Đã đồng bộ thành công vườn "${cdata.displayName}" (${gid})!`);
+        } catch (err) {
+            SoundFX.playError();
+            this.toast(err.message, 'error');
+        }
+    },
+
+    async loadCloudFriends() {
+        if (!window.CloudSync || !CloudSync.ready) return;
+        const list = await CloudSync.listAllGardens();
+        this.cloudFriends = list;
+        if (this.activeModal === 'friends') {
+            document.getElementById('modal-body').innerHTML = this.buildFriendsHTML();
+        }
+    },
+
     buildFriendsHTML() {
-        const lb = this.state.leaderboard || [];
-        const myId = this.state.user.id;
-        const helped = new Set(this.state.helped_today || []);
-        return lb.map((p, idx) => `
+        const myGid = window.CloudSync ? CloudSync.gardenId : '';
+        const list = this.cloudFriends || [];
+        if (list.length === 0) {
+            return `<div style="text-align:center;padding:24px;font-weight:800;color:#7c5233;">☁️ Đang tải danh sách Nhà Vườn từ Firebase Realtime...</div>`;
+        }
+        return `
+        <p style="font-size:12.5px;font-weight:800;color:#6b3b1f;margin-bottom:10px;">
+            🌐 Danh sách Nhà Vườn trực tuyến (${list.length}) — Ghé thăm để <strong>💧 Tưới nước hộ (+20🪙, +10 EXP)</strong> & <strong>🥅 Bắt sâu hộ (+30🪙, +15 EXP)</strong> tối đa 5 lượt/ngày mỗi bạn!
+        </p>` + list.map((g, idx) => {
+            const isMe = g.gardenId === myGid;
+            const bugs = g.stats?.bugsCount || 0;
+            const ready = g.stats?.readyCount || 0;
+            const usedHelps = window.CloudSync ? CloudSync.getHelpsUsedToday(g.gardenId) : 0;
+            return `
             <div class="order-card" style="padding:10px 14px;">
                 <div class="order-head">
                     <div class="order-npc">
-                        <div class="level-badge" style="width:36px;height:36px;font-size:16px;">#${idx + 1}</div>
+                        <div class="level-badge" style="width:36px;height:36px;font-size:15px;">#${idx + 1}</div>
                         <div>
-                            <div class="item-card-title">${p.display_name} ${p.id === myId ? '(Bạn)' : ''}</div>
-                            <div class="item-card-sub">Cấp ${p.level} • ☁️ ${p.floors_unlocked} tầng mây • 🪙 ${p.gold.toLocaleString('vi-VN')} • ⭐ ${p.reputation}</div>
+                            <div class="item-card-title">${g.displayName} ${isMe ? '<span class="tag tag-amber">Vườn của bạn</span>' : ''} <code style="font-size:11px;color:#7c4a21;">#${g.gardenId}</code></div>
+                            <div class="item-card-sub">
+                                Cấp ${g.level || 1} • ☁️ ${g.floors_unlocked || 2} tầng • 🪙 ${(g.gold || 0).toLocaleString('vi-VN')}
+                                ${bugs > 0 ? ` • <span class="tag" style="background:#fee2e2;color:#b91c1c;">🐛 ${bugs} sâu bọ</span>` : ''}
+                                ${ready > 0 ? ` • <span class="tag tag-green">🌸 ${ready} hoa chín</span>` : ''}
+                            </div>
                         </div>
                     </div>
-                    ${p.id !== myId ? `
-                        <button class="btn-glossy ${helped.has(p.id) ? 'btn-gray' : 'btn-blue'} btn-sm" onclick="Game.visitFriend(${p.id})">
-                            🏡 Thăm Vườn ${helped.has(p.id) ? '(Đã giúp)' : ''}
+                    ${!isMe ? `
+                        <button class="btn-glossy btn-blue btn-sm" onclick="Game.visitCloudFriend('${g.gardenId}')">
+                            🏡 Ghé Thăm ${usedHelps > 0 ? `(${usedHelps}/5)` : ''}
                         </button>
                     ` : ''}
                 </div>
-            </div>
-        `).join('');
+            </div>`;
+        }).join('');
     },
 
-    async visitFriend(userId) {
+    async visitCloudFriend(friendGid) {
+        if (!window.CloudSync) return;
         try {
-            const data = await API.get(`/api/friends/garden?user_id=${userId}`);
-            this.visitingFriend = data;
+            const data = await CloudSync.fetchGarden(friendGid);
+            this.visitingFriend = {
+                gardenId: friendGid,
+                owner: {
+                    id: friendGid,
+                    display_name: data.displayName || 'Nhà Vườn',
+                    level: data.level || 1,
+                    floors_unlocked: data.floors_unlocked || 2,
+                },
+                garden_slots: Array.isArray(data.garden_slots) ? data.garden_slots : Object.values(data.garden_slots || {}),
+                decor: data.decor || { owned: [], floors: {} },
+            };
             this.closeModal();
-            document.getElementById('visit-owner-name').textContent = data.owner.display_name;
-            document.getElementById('visit-owner-level').textContent = data.owner.level;
-            document.getElementById('btn-help-friend').disabled = !data.can_help;
-            document.getElementById('btn-help-friend').textContent = data.can_help
-                ? '💧 Tưới Giúp (+80🪙 & +25 EXP)'
-                : '✅ Hôm nay đã tưới giúp rồi';
+            document.getElementById('bottom-dock')?.classList.add('hidden');
+            this.updateVisitBanner();
             document.getElementById('visit-banner').classList.remove('hidden');
             this.renderGarden();
+
+            CloudSync.listenFriendGarden(friendGid, (liveData) => {
+                if (!this.visitingFriend || this.visitingFriend.gardenId !== friendGid) return;
+                this.visitingFriend.garden_slots = Array.isArray(liveData.garden_slots) ? liveData.garden_slots : Object.values(liveData.garden_slots || {});
+                this.visitingFriend.owner.level = liveData.level || 1;
+                this.visitingFriend.owner.floors_unlocked = liveData.floors_unlocked || 2;
+                this.updateVisitBanner();
+                this.renderGarden();
+            });
         } catch (e) {
+            SoundFX.playError();
             this.toast(e.message, 'error');
         }
     },
 
-    async helpVisitedFriend() {
+    updateVisitBanner() {
         if (!this.visitingFriend) return;
+        const gid = this.visitingFriend.gardenId;
+        const used = window.CloudSync ? CloudSync.getHelpsUsedToday(gid) : 0;
+        document.getElementById('visit-owner-name').textContent = this.visitingFriend.owner.display_name;
+        document.getElementById('visit-owner-level').textContent = this.visitingFriend.owner.level;
+        const qEl = document.getElementById('visit-help-quota');
+        if (qEl) qEl.textContent = `Lượt giúp hôm nay: ${used}/5`;
+        const btnW = document.getElementById('btn-help-friend');
+        const btnB = document.getElementById('btn-bug-friend');
+        if (btnW) btnW.disabled = used >= 5;
+        if (btnB) btnB.disabled = used >= 5;
+    },
+
+    async helpWaterVisitedFriend(slotId = null) {
+        if (!this.visitingFriend || !window.CloudSync) return;
+        const now = Date.now() / 1000;
+        const slots = this.visitingFriend.garden_slots || [];
+        let target = slotId ? slots.find(s => Number(s.id) === Number(slotId)) : slots.find(s => s.plant_code && now < (s.planted_at || 0) + (s.grow_duration || 0));
+        if (!target) {
+            this.toast('Vườn bạn hiện không có cây nào đang lớn để tưới hộ!', 'info');
+            return;
+        }
         try {
-            const res = await API.post('/api/friends/help', { target_user_id: this.visitingFriend.owner.id });
+            const res = await CloudSync.helpWaterFriendSlot(this.visitingFriend.gardenId, target.id, this.state?.user?.display_name);
             SoundFX.playWater();
-            this.visitingFriend.can_help = false;
-            document.getElementById('btn-help-friend').disabled = true;
-            document.getElementById('btn-help-friend').textContent = '✅ Hôm nay đã tưới giúp rồi';
-            this.applyState(res.state);
-            this.toast(res.message);
+            this.spawnFloatText(target.id, '💧 -15% giờ • +20🪙');
+            this.spawnFlyToHUD(target.id, 'assets/ui/icon_gold.png?v=202612251417', 'hud-gold-pill');
+            this.spawnFlyToHUD(target.id, 'assets/ui/icon_exp.png?v=202612251417', 'hud-exp-pill');
+            const rew = await API.post('/api/friends/coop-reward', { gold: res.gold, exp: res.exp, drop_stone: false });
+            this.state = rew.state;
+            this.renderHUD();
+            this.updateVisitBanner();
+            CloudSync.schedulePush(this.state);
+            this.toast(`💧 Đã tưới nước hộ ${this.visitingFriend.owner.display_name}! Nhận +20🪙 & +10 EXP!`);
+        } catch (e) {
+            SoundFX.playError();
+            this.toast(e.message, 'error');
+        }
+    },
+
+    async helpBugVisitedFriend(slotId = null) {
+        if (!this.visitingFriend || !window.CloudSync) return;
+        const slots = this.visitingFriend.garden_slots || [];
+        let target = slotId ? slots.find(s => Number(s.id) === Number(slotId)) : slots.find(s => s.has_bug);
+        if (!target || !target.has_bug) {
+            this.toast('Vườn bạn hiện chưa có sâu/bọ nào để bắt hộ!', 'info');
+            return;
+        }
+        try {
+            const res = await CloudSync.helpCatchFriendBug(this.visitingFriend.gardenId, target.id, this.state?.user?.display_name);
+            SoundFX.playHarvest();
+            this.spawnFloatText(target.id, res.dropStone ? '🥅 +30🪙 & +1 Đá Sao!' : '🥅 +30🪙 & +15 EXP!');
+            this.spawnFlyToHUD(target.id, 'assets/ui/icon_gold.png?v=202612251417', 'hud-gold-pill');
+            this.spawnFlyToHUD(target.id, 'assets/ui/icon_exp.png?v=202612251417', 'hud-exp-pill');
+            const rew = await API.post('/api/friends/coop-reward', { gold: res.gold, exp: res.exp, drop_stone: res.dropStone });
+            this.state = rew.state;
+            this.renderHUD();
+            this.updateVisitBanner();
+            CloudSync.schedulePush(this.state);
+            this.toast(`🥅 Bắt sâu hộ thành công! Nhận +30🪙, +15 EXP${res.dropStone ? ' & +1 Đá Sao!' : '!'}`);
         } catch (e) {
             SoundFX.playError();
             this.toast(e.message, 'error');
@@ -1710,8 +1975,10 @@ const Game = {
     },
 
     leaveFriendGarden() {
+        if (window.CloudSync) CloudSync.stopFriendListener();
         this.visitingFriend = null;
         document.getElementById('visit-banner').classList.add('hidden');
+        document.getElementById('bottom-dock')?.classList.remove('hidden');
         this.renderGarden();
     },
 

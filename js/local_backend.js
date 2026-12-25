@@ -697,6 +697,46 @@ const LocalBackend = {
             const lvl = this._addExp(db, user, 25);
             return { ok: true, message: `Đã tưới giúp hàng xóm! +80🪙 & +${lvl.exp_gained} EXP!`, state: this._state(db, user) };
         }
+        if (method === 'POST' && path === '/api/friends/coop-reward') {
+            const g = Math.max(0, Number(body.gold || 20));
+            const e = Math.max(0, Number(body.exp || 10));
+            user.gold += g;
+            user.reputation += 5;
+            if (body.drop_stone) this._addInv(db, uid, 'special', 'upgrade_stone', 1);
+            const lvl = this._addExp(db, user, e);
+            return { ok: true, level_info: lvl, state: this._state(db, user) };
+        }
+        if (method === 'POST' && path === '/api/cloud/import') {
+            const cdata = body.cloud_data;
+            if (!cdata) fail('Thiếu dữ liệu đám mây');
+            user.display_name = cdata.displayName || user.display_name;
+            user.level = Math.max(1, Number(cdata.level || user.level));
+            user.exp = Math.max(0, Number(cdata.exp || 0));
+            user.gold = Math.max(0, Number(cdata.gold ?? user.gold));
+            user.diamonds = Math.max(0, Number(cdata.diamonds ?? user.diamonds));
+            user.reputation = Math.max(0, Number(cdata.reputation || 0));
+            user.floors_unlocked = Math.max(1, Number(cdata.floors_unlocked || 2));
+            user.warehouse_capacity = Math.max(40, Number(cdata.warehouse_capacity || 60));
+            if (Array.isArray(cdata.garden_slots) && cdata.garden_slots.length > 0) {
+                db.garden_slots = db.garden_slots.filter(s => s.user_id !== uid);
+                for (const s of cdata.garden_slots) {
+                    db.garden_slots.push({ ...s, user_id: uid });
+                }
+            }
+            if (Array.isArray(cdata.inventory)) {
+                db.inventory = db.inventory.filter(i => i.user_id !== uid);
+                for (const it of cdata.inventory) {
+                    db.inventory.push({ ...it, user_id: uid });
+                }
+            }
+            if (Array.isArray(cdata.user_machines)) {
+                db.user_machines = db.user_machines.filter(m => m.user_id !== uid);
+                for (const m of cdata.user_machines) {
+                    db.user_machines.push({ ...m, user_id: uid });
+                }
+            }
+            return { ok: true, state: this._state(db, user) };
+        }
 
         // Admin API
         if (path.startsWith('/api/admin/')) {
