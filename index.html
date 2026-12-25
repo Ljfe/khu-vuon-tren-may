@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <title>Khu Vườn Trên Mây - Sky Garden Web</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@700;800;900&family=Quicksand:wght@700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="css/style.css?v=202612251347" />
+</head>
+<body>
+    <!-- ================= AUTH SCREEN ================= -->
+    <div id="auth-screen" class="auth-screen">
+        <div class="auth-overlay"></div>
+        <div class="floating-clouds" aria-hidden="true">
+            <div class="cloud-puff c1"></div>
+            <div class="cloud-puff c2"></div>
+            <div class="cloud-puff c3"></div>
+        </div>
+        <div class="auth-card">
+            <div class="auth-ribbon">☁️ SKY GARDEN • VƯƠNG QUỐC MÂY ☁️</div>
+            <div class="game-logo">
+                <h1>KHU VƯỜN TRÊN MÂY</h1>
+                <p class="logo-sub">Trồng hoa trên mây • Chế biến • Giao thương cổ tích</p>
+            </div>
+
+            <div class="auth-tabs">
+                <button class="auth-tab active" data-tab="login" onclick="AuthUI.switchTab('login')">Đăng Nhập</button>
+                <button class="auth-tab" data-tab="register" onclick="AuthUI.switchTab('register')">Đăng Ký Mới</button>
+            </div>
+
+            <form id="login-form" class="auth-form" onsubmit="AuthUI.handleLogin(event)">
+                <div class="field">
+                    <label>Tên tài khoản</label>
+                    <input type="text" id="login-username" placeholder="Nhập tên đăng nhập..." required autocomplete="username" />
+                </div>
+                <div class="field">
+                    <label>Mật khẩu</label>
+                    <input type="password" id="login-password" placeholder="Nhập mật khẩu..." required autocomplete="current-password" />
+                </div>
+                <button type="submit" class="btn-glossy btn-green btn-lg btn-block">🌤️ Vào Khu Vườn Ngay</button>
+            </form>
+
+            <form id="register-form" class="auth-form hidden" onsubmit="AuthUI.handleRegister(event)">
+                <div class="field">
+                    <label>Tên tài khoản (viết liền, không dấu)</label>
+                    <input type="text" id="reg-username" placeholder="vd: jack_sky99" required />
+                </div>
+                <div class="field">
+                    <label>Tên hiển thị trong game</label>
+                    <input type="text" id="reg-display" placeholder="vd: Hoàng Tử Mây" required />
+                </div>
+                <div class="field">
+                    <label>Mật khẩu (tối thiểu 4 ký tự)</label>
+                    <input type="password" id="reg-password" placeholder="Nhập mật khẩu..." required />
+                </div>
+                <button type="submit" class="btn-glossy btn-amber btn-lg btn-block">✨ Tạo Khu Vườn Mới</button>
+            </form>
+
+            <div id="auth-error" class="auth-error hidden"></div>
+        </div>
+    </div>
+
+    <!-- ================= MAIN GAME SCREEN ================= -->
+    <div id="game-screen" class="game-screen hidden">
+        <!-- Lush Fairytale Sky Backdrop + Parallax Painted Clouds -->
+        <div class="sky-backdrop">
+            <div class="sun-glow"></div>
+            <div class="sun-rays"></div>
+            <img src="assets/sprites/bg_cloud_1.png?v=202612251347" alt="" class="parallax-cloud pc1" aria-hidden="true" draggable="false" />
+            <img src="assets/sprites/bg_cloud_2.png?v=202612251347" alt="" class="parallax-cloud pc2" aria-hidden="true" draggable="false" />
+            <img src="assets/sprites/bg_cloud_1.png?v=202612251347" alt="" class="parallax-cloud pc3" aria-hidden="true" draggable="false" />
+            <img src="assets/sprites/bg_cloud_2.png?v=202612251347" alt="" class="parallax-cloud pc4" aria-hidden="true" draggable="false" />
+            <div class="ambient-sparkles" aria-hidden="true">
+                <span class="sp s1">✦</span><span class="sp s2">✦</span><span class="sp s3">✧</span>
+                <span class="sp s4">✦</span><span class="sp s5">✧</span><span class="sp s6">✦</span>
+            </div>
+        </div>
+
+        <!-- Floating ZingPlay-Style Top HUD (Transparent over Sky!) -->
+        <header class="top-hud">
+            <div class="hud-left">
+                <div class="avatar-cluster">
+                    <div class="avatar-ring">
+                        <img src="assets/avatar_jack.jpg?v=202612251347" alt="Jack" class="avatar-img" onerror="this.style.display='none'" />
+                        <div class="level-star" id="hud-level">1</div>
+                    </div>
+                    <div class="player-wood-plate">
+                        <div class="player-name-row">
+                            <span id="hud-name">Nông Dân</span>
+                            <span id="hud-role-badge" class="role-badge hidden">ADMIN</span>
+                        </div>
+                        <div class="exp-bar-wrap" title="Kinh nghiệm lên cấp">
+                            <div class="exp-bar-fill" id="hud-exp-bar" style="width:0%"></div>
+                            <span class="exp-bar-text" id="hud-exp-text">0 / 100 EXP</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="hud-right-group">
+                <div class="hud-currencies">
+                    <div class="res-capsule res-gold" id="hud-gold-pill" title="Vàng">
+                        <img src="assets/ui/icon_gold.png?v=202612251347" alt="Vàng" class="res-icon-img" />
+                        <span class="res-val" id="hud-gold">0</span>
+                    </div>
+                    <div class="res-capsule res-diamond" id="hud-diamond-pill" title="Kim Cương">
+                        <span class="res-orb">💎</span>
+                        <span class="res-val" id="hud-diamonds">0</span>
+                    </div>
+                    <div class="res-capsule res-rep" id="hud-exp-pill" title="Danh Tiếng">
+                        <img src="assets/ui/icon_exp.png?v=202612251347" alt="Sao" class="res-icon-img" />
+                        <span class="res-val" id="hud-rep">0</span>
+                    </div>
+                    <div class="res-capsule res-barn" onclick="Game.openModal('warehouse')" title="Mở Kho Chứa">
+                        <span class="res-orb">🎒</span>
+                        <span class="res-val" id="hud-barn">0/60</span>
+                    </div>
+                </div>
+
+                <div class="hud-actions">
+                    <button id="btn-admin-panel" class="btn-round-hud btn-admin hidden" onclick="AdminUI.open()" title="Bảng Quản Trị Admin">
+                        <span>👑</span><b>Admin</b>
+                    </button>
+                    <button id="btn-sound" class="btn-circle-hud" onclick="Game.toggleSound()" title="Bật / Tắt Âm Thanh">🔊</button>
+                    <button id="btn-logout" class="btn-round-hud btn-logout" onclick="AuthUI.logout()" title="Đăng xuất tài khoản">
+                        <span>🚪</span><b>Đăng Xuất</b>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Visiting Neighbor Banner -->
+        <div id="visit-banner" class="visit-banner hidden">
+            <span>🏡 Đang thăm khu vườn của <strong id="visit-owner-name"></strong> (Cấp <span id="visit-owner-level"></span>)</span>
+            <div class="visit-actions">
+                <button id="btn-help-friend" class="btn-glossy btn-blue btn-sm" onclick="Game.helpVisitedFriend()">💧 Tưới Giúp (+80🪙 & +25 EXP)</button>
+                <button class="btn-glossy btn-amber btn-sm" onclick="Game.leaveFriendGarden()">☁️ Về Vườn Của Mình</button>
+            </div>
+        </div>
+
+        <!-- Floating Royal Airship in the Sky (Clickable!) -->
+        <button id="sky-airship-btn" class="sky-airship-btn" onclick="Game.openModal('orders')" title="Khinh Khí Cầu & Đơn Hàng Hoàng Gia">
+            <div id="sky-airship-art"></div>
+            <span id="sky-airship-tag" class="airship-tag">🎈 Đơn Hàng</span>
+        </button>
+
+        <!-- Left Floating Medallion Rail -->
+        <aside class="side-rail rail-left" id="rail-left">
+            <button class="medallion-btn med-amber" onclick="Game.openModal('daily')">
+                <span class="med-icon">🎁</span>
+                <span class="med-ribbon">Điểm Danh</span>
+                <span id="badge-daily" class="notif-dot hidden">!</span>
+            </button>
+            <button class="medallion-btn med-blue" onclick="Game.openModal('quests')">
+                <span class="med-icon">📋</span>
+                <span class="med-ribbon">Nhiệm Vụ</span>
+                <span id="badge-quests" class="notif-dot hidden">0</span>
+            </button>
+            <button class="medallion-btn med-pink" onclick="Game.openModal('orders')">
+                <span class="med-icon">🎈</span>
+                <span class="med-ribbon">Đơn Hàng</span>
+                <span id="badge-orders" class="notif-dot hidden">0</span>
+            </button>
+            <button class="medallion-btn med-purple" onclick="Game.openModal('wheel')">
+                <span class="med-icon">🎡</span>
+                <span class="med-ribbon">Vòng Quay</span>
+            </button>
+        </aside>
+
+        <!-- Right Floating Medallion Rail -->
+        <aside class="side-rail rail-right" id="rail-right">
+            <button class="medallion-btn med-orange" onclick="Game.openModal('machines')">
+                <span class="med-icon">⚙️</span>
+                <span class="med-ribbon">Chế Biến</span>
+                <span id="badge-machines" class="notif-dot hidden">!</span>
+            </button>
+            <button class="medallion-btn med-green" onclick="Game.openModal('market')">
+                <span class="med-icon">🏪</span>
+                <span class="med-ribbon">Chợ Trời</span>
+            </button>
+            <button class="medallion-btn med-sky" onclick="Game.openModal('friends')">
+                <span class="med-icon">👥</span>
+                <span class="med-ribbon">Hàng Xóm</span>
+            </button>
+        </aside>
+
+        <!-- Center Scrollable Sky Garden -->
+        <main class="garden-viewport" id="garden-viewport">
+            <div class="garden-column">
+                <!-- Organic Braided Giant Beanstalk rendered dynamically -->
+                <div id="beanstalk-spine" class="beanstalk-spine" aria-hidden="true"></div>
+                <!-- Sculpted Cloud Floors rendered here -->
+                <div id="floors-container" class="floors-container"></div>
+            </div>
+        </main>
+
+        <!-- Floating Carved-Wood & Cloud-Trimmed Bottom Dock -->
+        <footer class="bottom-dock-wrap" id="bottom-dock">
+            <div class="bottom-dock">
+                <div class="dock-tools">
+                    <button class="dock-medallion dock-shop" onclick="Game.openModal('shop','pots')" title="Mở Cửa Hàng">
+                        <img src="assets/ui/tool_shop.png?v=202612251347" alt="Cửa Hàng" class="dm-img" />
+                        <span class="dm-lbl">Cửa Hàng</span>
+                    </button>
+                    <button class="dock-medallion dock-water" onclick="Game.waterAll()" title="Tưới nước tất cả cây đang lớn">
+                        <img src="assets/ui/tool_water.png?v=202612251347" alt="Tưới Hết" class="dm-img" />
+                        <span class="dm-lbl">Tưới Hết</span>
+                    </button>
+                    <button class="dock-medallion dock-harvest" onclick="Game.harvestAll()" title="Thu hoạch tất cả cây chín">
+                        <img src="assets/ui/tool_harvest.png?v=202612251347" alt="Thu Hết" class="dm-img" />
+                        <span class="dm-lbl">Thu Hết</span>
+                        <span id="badge-harvest" class="dock-badge hidden">0</span>
+                    </button>
+                    <button class="dock-medallion dock-bugnet" onclick="Game.catchAllBugs()" title="Vợt bắt tất cả sâu bọ trên vườn">
+                        <img src="assets/ui/tool_bugnet.png?v=202612251347" alt="Bắt Sâu" class="dm-img" />
+                        <span class="dm-lbl">Bắt Sâu</span>
+                        <span id="badge-bugs" class="dock-badge hidden">0</span>
+                    </button>
+                    <button class="dock-medallion dock-decor" onclick="Game.openModal('shop','decor')" title="Trang trí Tầng Mây">
+                        <img src="assets/ui/tool_decor.png?v=202612251347" alt="Trang Trí" class="dm-img" />
+                        <span class="dm-lbl">Trang Trí</span>
+                    </button>
+                </div>
+
+                <div class="dock-divider"></div>
+
+                <div class="quick-seed-strip">
+                    <div class="strip-label">🌱 Hạt Giống Nhanh <span class="strip-hint">(chọn hạt rồi chạm vào chậu trống)</span></div>
+                    <div id="quick-seeds" class="quick-seeds"></div>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- ================= ZINGPLAY CARVED-WOOD MODAL ================= -->
+    <div id="modal-backdrop" class="modal-backdrop hidden" onclick="Game.closeModalOnBackdrop(event)">
+        <div class="modal-window" id="modal-window">
+            <div class="modal-header">
+                <div class="modal-title-ribbon">
+                    <h2 id="modal-title">Tiêu Đề</h2>
+                </div>
+                <button class="modal-close btn-close" onclick="Game.closeModal()" aria-label="Đóng">✕</button>
+            </div>
+            <div class="modal-body" id="modal-body"></div>
+        </div>
+    </div>
+
+    <!-- ================= ADMIN FULLSCREEN OVERLAY ================= -->
+    <div id="admin-overlay" class="admin-overlay hidden">
+        <div class="admin-shell">
+            <div class="admin-header">
+                <div class="admin-title">
+                    <span>👑</span>
+                    <div>
+                        <h2>BẢNG QUẢN TRỊ ADMIN — KHU VƯỜN TRÊN MÂY</h2>
+                        <p>Thêm, sửa, xóa cây trồng, chậu cây, máy chế biến, thông số toàn cục và quản lý tài khoản người chơi</p>
+                    </div>
+                </div>
+                <button class="btn-glossy btn-red btn-sm" onclick="AdminUI.close()">✕ Quay lại Game</button>
+            </div>
+            <div class="admin-tabs">
+                <button class="admin-tab active" data-atab="config" onclick="AdminUI.switchTab('config')">⚙️ Thông Số Toàn Cục</button>
+                <button class="admin-tab" data-atab="plants" onclick="AdminUI.switchTab('plants')">🌸 Cây Trồng</button>
+                <button class="admin-tab" data-atab="pots" onclick="AdminUI.switchTab('pots')">🪴 Chậu Cây</button>
+                <button class="admin-tab" data-atab="machines" onclick="AdminUI.switchTab('machines')">🏭 Máy & Công Thức</button>
+                <button class="admin-tab" data-atab="users" onclick="AdminUI.switchTab('users')">👥 Tài Khoản Người Chơi</button>
+            </div>
+            <div class="admin-content" id="admin-content"></div>
+        </div>
+    </div>
+
+    <!-- ================= TOAST & FLOATING REWARD LAYER ================= -->
+    <div id="toast-container" class="toast-container"></div>
+    <div id="fx-layer" class="fx-layer" aria-hidden="true"></div>
+    <div id="app-version-badge" class="app-version-badge" title="Phiên bản hiện tại">v26.12.25.1347</div>
+
+    <script>window.KVTM_STATIC_MODE = true;</script>
+    <script src="js/catalog_data.js?v=202612251347"></script>
+    <script src="js/local_backend.js?v=202612251347"></script>
+    <script src="js/api.js?v=202612251347"></script>
+    <script src="js/sound.js?v=202612251347"></script>
+    <script src="js/sprites.js?v=202612251347"></script>
+    <script src="js/admin.js?v=202612251347"></script>
+    <script src="js/game.js?v=202612251347"></script>
+</body>
+</html>

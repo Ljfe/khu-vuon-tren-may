@@ -1,0 +1,455 @@
+// Full Admin Panel for Khu Vuon Tren May
+const AdminUI = {
+    data: null,
+    activeTab: 'config',
+
+    async open() {
+        if (Game.state?.user?.role !== 'admin') {
+            Game.toast('Chỉ tài khoản Admin mới có quyền truy cập!', 'error');
+            return;
+        }
+        SoundFX.playClick();
+        document.getElementById('admin-overlay').classList.remove('hidden');
+        await this.reload();
+    },
+
+    async close() {
+        document.getElementById('admin-overlay').classList.add('hidden');
+        await Game.refreshState(true);
+    },
+
+    async reload() {
+        try {
+            this.data = await API.get('/api/admin/overview');
+            this.renderTab();
+        } catch (e) {
+            Game.toast(e.message, 'error');
+        }
+    },
+
+    switchTab(tab) {
+        this.activeTab = tab;
+        document.querySelectorAll('.admin-tab').forEach(b => b.classList.toggle('active', b.dataset.atab === tab));
+        this.renderTab();
+    },
+
+    renderTab() {
+        const el = document.getElementById('admin-content');
+        if (!this.data) return;
+        if (this.activeTab === 'config') el.innerHTML = this.renderConfigTab();
+        else if (this.activeTab === 'plants') el.innerHTML = this.renderPlantsTab();
+        else if (this.activeTab === 'pots') el.innerHTML = this.renderPotsTab();
+        else if (this.activeTab === 'machines') el.innerHTML = this.renderMachinesTab();
+        else if (this.activeTab === 'users') el.innerHTML = this.renderUsersTab();
+    },
+
+    // ---- 1. GLOBAL CONFIG ----
+    renderConfigTab() {
+        const labels = {
+            starting_gold: 'Vàng khởi đầu tài khoản mới',
+            starting_diamonds: 'Kim cương khởi đầu',
+            starting_floors: 'Số tầng mây khởi đầu',
+            max_floors: 'Số tầng mây tối đa',
+            global_grow_speed_multiplier: 'Hệ số tốc độ lớn toàn server (1.0 = chuẩn, 2.0 = nhanh x2)',
+            exp_multiplier: 'Hệ số EXP toàn server',
+            gold_multiplier: 'Hệ số Vàng toàn server',
+            bug_spawn_chance: 'Tỉ lệ xuất hiện bọ/bướm (0.0 - 1.0)',
+            bug_gold_reward: 'Vàng thưởng khi bắt bọ',
+            bug_exp_reward: 'EXP thưởng khi bắt bọ',
+            floor_unlock_base_gold: 'Giá vàng mở tầng mây cơ bản',
+            floor_unlock_gold_step: 'Giá vàng tăng mỗi tầng mới',
+            floor_unlock_level_step: 'Cấp yêu cầu tăng mỗi tầng',
+            warehouse_base_capacity: 'Sức chứa kho khởi đầu',
+            warehouse_upgrade_cost: 'Giá vàng nâng cấp kho',
+            warehouse_upgrade_step: 'Số ô tăng mỗi lần nâng kho',
+            pot_upgrade_base_cost: 'Giá vàng cường hóa chậu cơ bản',
+            pot_upgrade_base_rate: 'Tỉ lệ cường hóa chậu cơ bản (%)',
+            pot_upgrade_max_level: 'Cấp cường hóa chậu tối đa',
+            daily_gold_reward: 'Vàng điểm danh hằng ngày',
+            daily_diamond_reward: 'Kim cương điểm danh hằng ngày',
+            wheel_spin_cost_gold: 'Giá vàng mỗi lượt Vòng Quay',
+            water_speedup_percent: 'Tưới nước giảm thời gian (%)',
+            fertilizer_price_gold: 'Giá Phân Bón (Vàng)',
+            fertilizer_speedup_percent: 'Phân Bón giảm thời gian (%)',
+            upgrade_stone_price_gold: 'Giá Đá Nâng Cấp (Vàng)',
+            lucky_charm_price_diamonds: 'Giá Cỏ 4 Lá (Kim Cương)',
+        };
+        const cfg = this.data.config;
+        return `
+        <div class="admin-section">
+            <h3>⚙️ Thông Số Toàn Cục (Áp dụng ngay lập tức không cần khởi động lại server)</h3>
+            <form id="admin-config-form" onsubmit="AdminUI.saveConfig(event)">
+                <div class="admin-form-grid">
+                    ${Object.keys(labels).map(k => `
+                        <label>
+                            <span>${labels[k]}</span>
+                            <input type="number" step="any" name="${k}" value="${cfg[k] ?? 0}" />
+                        </label>
+                    `).join('')}
+                </div>
+                <button type="submit" class="btn-glossy btn-purple">💾 Lưu Tất Cả Thông Số</button>
+            </form>
+        </div>`;
+    },
+
+    async saveConfig(e) {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const config = {};
+        for (const [k, v] of fd.entries()) {
+            const num = Number(v);
+            config[k] = Number.isNaN(num) ? v : num;
+        }
+        try {
+            const res = await API.post('/api/admin/config', { config });
+            SoundFX.playCoin();
+            Game.toast(res.message);
+            await this.reload();
+        } catch (err) { Game.toast(err.message, 'error'); }
+    },
+
+    // ---- 2. PLANTS ----
+    renderPlantsTab() {
+        return `
+        <div class="admin-section">
+            <h3>➕ Thêm Mới hoặc Sửa Cây Trồng (Nhập cùng mã code để cập nhật)</h3>
+            <form id="admin-plant-form" onsubmit="AdminUI.savePlant(event)">
+                <div class="admin-form-grid">
+                    <label><span>Mã code (vd: blue_rose)</span><input name="code" required placeholder="blue_rose" /></label>
+                    <label><span>Tên hiển thị</span><input name="name" required placeholder="Hoa Hồng Xanh" /></label>
+                    <label><span>Phân loại</span>
+                        <select name="category">
+                            <option value="flower">Hoa (flower)</option>
+                            <option value="legendary">Cây Phép Thuật / Quý Hiếm (legendary)</option>
+                            <option value="fruit">Trái cây (fruit)</option>
+                            <option value="crop">Nông sản (crop)</option>
+                        </select>
+                    </label>
+                    <label><span>Màu chính</span><input type="color" name="color" value="#3b82f6" /></label>
+                    <label><span>Màu phụ</span><input type="color" name="accent" value="#93c5fd" /></label>
+                    <label><span>Cấp mở khóa</span><input type="number" name="unlock_level" value="1" min="1" /></label>
+                    <label><span>Giá hạt giống (🪙)</span><input type="number" name="seed_price" value="50" min="1" /></label>
+                    <label><span>Thời gian lớn (giây)</span><input type="number" name="grow_time" value="40" min="5" /></label>
+                    <label><span>Sản lượng thu</span><input type="number" name="harvest_yield" value="2" min="1" /></label>
+                    <label><span>Giá bán 1 sản phẩm (🪙)</span><input type="number" name="sell_price" value="75" min="1" /></label>
+                    <label><span>EXP thưởng</span><input type="number" name="exp_reward" value="25" min="1" /></label>
+                    <label><span>Mô tả</span><input name="description" placeholder="Loài hoa quý hiếm..." /></label>
+                </div>
+                <button type="submit" class="btn-glossy btn-green btn-sm">💾 Lưu Cây Trồng</button>
+            </form>
+        </div>
+        <div class="admin-section">
+            <h3>🌸 Danh Sách Cây Trồng (${this.data.plants.length})</h3>
+            <div class="admin-table-wrap">
+                <table class="admin-table">
+                    <thead><tr><th>Hình</th><th>Mã</th><th>Tên</th><th>Cấp</th><th>Giá Hạt</th><th>Giây Lớn</th><th>Thu</th><th>Giá Bán</th><th>EXP</th><th>Thao Tác</th></tr></thead>
+                    <tbody>
+                        ${this.data.plants.map(p => `
+                        <tr>
+                            <td>${Sprites.plant(p, 3, 34)}</td>
+                            <td><code>${p.code}</code></td>
+                            <td><strong>${p.name}</strong></td>
+                            <td>${p.unlock_level}</td>
+                            <td>🪙${p.seed_price}</td>
+                            <td>${p.grow_time}s</td>
+                            <td>x${p.harvest_yield}</td>
+                            <td>🪙${p.sell_price}</td>
+                            <td>+${p.exp_reward}</td>
+                            <td>
+                                <button class="btn-glossy btn-blue btn-xs" onclick='AdminUI.fillPlant(${JSON.stringify(p).replace(/'/g, "&#39;")})'>Sửa</button>
+                                <button class="btn-glossy btn-red btn-xs" onclick="AdminUI.deleteItem('plants','${p.code}')">Xóa</button>
+                            </td>
+                        </tr>`).join('')}
+                    </tbody>
+                </table>
+            </div>
+        </div>`;
+    },
+
+    fillPlant(p) {
+        const f = document.getElementById('admin-plant-form');
+        if (!f) return;
+        for (const k of ['code', 'name', 'category', 'color', 'accent', 'unlock_level', 'seed_price', 'grow_time', 'harvest_yield', 'sell_price', 'exp_reward', 'description']) {
+            if (f.elements[k]) f.elements[k].value = p[k] ?? '';
+        }
+        f.scrollIntoView({ behavior: 'smooth' });
+    },
+
+    async savePlant(e) {
+        e.preventDefault();
+        const body = Object.fromEntries(new FormData(e.target).entries());
+        try {
+            const res = await API.post('/api/admin/plants', body);
+            SoundFX.playCoin();
+            Game.toast(res.message);
+            await this.reload();
+        } catch (err) { Game.toast(err.message, 'error'); }
+    },
+
+    // ---- 3. POTS ----
+    renderPotsTab() {
+        return `
+        <div class="admin-section">
+            <h3>➕ Thêm Mới hoặc Sửa Chậu Cây</h3>
+            <form id="admin-pot-form" onsubmit="AdminUI.savePot(event)">
+                <div class="admin-form-grid">
+                    <label><span>Mã code</span><input name="code" required placeholder="phoenix_pot" /></label>
+                    <label><span>Tên chậu</span><input name="name" required placeholder="Chậu Phượng Hoàng" /></label>
+                    <label><span>Độ hiếm (tier)</span>
+                        <select name="tier">
+                            <option value="common">Common (Cơ bản)</option>
+                            <option value="uncommon">Uncommon</option>
+                            <option value="rare">Rare (Đá quý)</option>
+                            <option value="epic">Epic</option>
+                            <option value="zodiac">Zodiac (Hoàng Đạo)</option>
+                            <option value="festival">Festival (Lễ Hội)</option>
+                            <option value="vip">VIP (Đúc Đặc Biệt)</option>
+                            <option value="legendary">Legendary (Thần Thoại)</option>
+                        </select>
+                    </label>
+                    <label><span>Màu chính</span><input type="color" name="color" value="#f97316" /></label>
+                    <label><span>Màu viền</span><input type="color" name="accent" value="#fde047" /></label>
+                    <label><span>Cấp mở khóa</span><input type="number" name="unlock_level" value="1" min="1" /></label>
+                    <label><span>Giá Vàng (🪙)</span><input type="number" name="price_gold" value="500" min="0" /></label>
+                    <label><span>Giá Kim Cương (💎)</span><input type="number" name="price_diamonds" value="0" min="0" /></label>
+                    <label><span>+Tốc độ lớn (%)</span><input type="number" name="speed_bonus" value="15" min="0" /></label>
+                    <label><span>+EXP (%)</span><input type="number" name="exp_bonus" value="15" min="0" /></label>
+                    <label><span>+Vàng (%)</span><input type="number" name="gold_bonus" value="15" min="0" /></label>
+                    <label><span>+Tỉ lệ Bọ (%)</span><input type="number" name="bug_bonus" value="10" min="0" /></label>
+                    <label><span>Mô tả</span><input name="description" placeholder="Chậu quý hiếm..." /></label>
+                </div>
+                <button type="submit" class="btn-glossy btn-green btn-sm">💾 Lưu Chậu Cây</button>
+            </form>
+        </div>
+        <div class="admin-section">
+            <h3>🪴 Danh Sách Chậu Cây (${this.data.pots.length})</h3>
+            <div class="admin-table-wrap">
+                <table class="admin-table">
+                    <thead><tr><th>Hình</th><th>Mã</th><th>Tên</th><th>Hạng</th><th>Cấp</th><th>Giá</th><th>Buff</th><th>Thao Tác</th></tr></thead>
+                    <tbody>
+                        ${this.data.pots.map(p => `
+                        <tr>
+                            <td>${Sprites.pot(p, 0, 36)}</td>
+                            <td><code>${p.code}</code></td>
+                            <td><strong>${p.name}</strong></td>
+                            <td>${p.tier}</td>
+                            <td>${p.unlock_level}</td>
+                            <td>${p.price_diamonds > 0 ? `💎${p.price_diamonds}` : `🪙${p.price_gold}`}</td>
+                            <td>⚡+${p.speed_bonus}% ⭐+${p.exp_bonus}% 🪙+${p.gold_bonus}%</td>
+                            <td>
+                                <button class="btn-glossy btn-blue btn-xs" onclick='AdminUI.fillPot(${JSON.stringify(p).replace(/'/g, "&#39;")})'>Sửa</button>
+                                <button class="btn-glossy btn-red btn-xs" onclick="AdminUI.deleteItem('pots','${p.code}')">Xóa</button>
+                            </td>
+                        </tr>`).join('')}
+                    </tbody>
+                </table>
+            </div>
+        </div>`;
+    },
+
+    fillPot(p) {
+        const f = document.getElementById('admin-pot-form');
+        if (!f) return;
+        for (const k of ['code', 'name', 'tier', 'color', 'accent', 'unlock_level', 'price_gold', 'price_diamonds', 'speed_bonus', 'exp_bonus', 'gold_bonus', 'bug_bonus', 'description']) {
+            if (f.elements[k]) f.elements[k].value = p[k] ?? '';
+        }
+        f.scrollIntoView({ behavior: 'smooth' });
+    },
+
+    async savePot(e) {
+        e.preventDefault();
+        const body = Object.fromEntries(new FormData(e.target).entries());
+        try {
+            const res = await API.post('/api/admin/pots', body);
+            SoundFX.playCoin();
+            Game.toast(res.message);
+            await this.reload();
+        } catch (err) { Game.toast(err.message, 'error'); }
+    },
+
+    // ---- 4. MACHINES & RECIPES ----
+    renderMachinesTab() {
+        return `
+        <div class="admin-section">
+            <h3>🏭 Thêm / Sửa Máy Chế Biến</h3>
+            <form id="admin-machine-form" onsubmit="AdminUI.saveMachine(event)">
+                <div class="admin-form-grid">
+                    <label><span>Mã máy</span><input name="code" required placeholder="candy_maker" /></label>
+                    <label><span>Tên máy</span><input name="name" required placeholder="Máy Làm Kẹo Mây" /></label>
+                    <label><span>Màu chính</span><input type="color" name="color" value="#ec4899" /></label>
+                    <label><span>Màu phụ</span><input type="color" name="accent" value="#fbcfe8" /></label>
+                    <label><span>Cấp mở khóa</span><input type="number" name="unlock_level" value="3" min="1" /></label>
+                    <label><span>Chi phí xây (🪙)</span><input type="number" name="build_cost" value="800" min="0" /></label>
+                    <label><span>Mô tả</span><input name="description" placeholder="Chế tạo kẹo ngọt..." /></label>
+                </div>
+                <button type="submit" class="btn-glossy btn-green btn-sm">💾 Lưu Máy</button>
+            </form>
+        </div>
+
+        <div class="admin-section">
+            <h3>🧪 Thêm / Sửa Công Thức Chế Biến</h3>
+            <form id="admin-recipe-form" onsubmit="AdminUI.saveRecipe(event)">
+                <div class="admin-form-grid">
+                    <label><span>Mã công thức</span><input name="code" required placeholder="rose_candy" /></label>
+                    <label><span>Thuộc máy</span>
+                        <select name="machine_code">
+                            ${this.data.machines.map(m => `<option value="${m.code}">${m.name} (${m.code})</option>`).join('')}
+                        </select>
+                    </label>
+                    <label><span>Tên sản phẩm</span><input name="name" required placeholder="Kẹo Hoa Hồng" /></label>
+                    <label><span>Màu hiển thị</span><input type="color" name="color" value="#f43f5e" /></label>
+                    <label><span>Nguyên liệu (JSON: {"rose":2})</span><input name="ingredients" required value='{"rose":2,"cotton":1}' /></label>
+                    <label><span>Thời gian (giây)</span><input type="number" name="craft_time" value="45" min="5" /></label>
+                    <label><span>Giá bán (🪙)</span><input type="number" name="sell_price" value="220" min="1" /></label>
+                    <label><span>EXP thưởng</span><input type="number" name="exp_reward" value="50" min="1" /></label>
+                </div>
+                <button type="submit" class="btn-glossy btn-amber btn-sm">💾 Lưu Công Thức</button>
+            </form>
+        </div>
+
+        <div class="admin-section">
+            <h3>📋 Danh Sách Công Thức Hiện Có (${this.data.recipes.length})</h3>
+            <div class="admin-table-wrap">
+                <table class="admin-table">
+                    <thead><tr><th>Mã</th><th>Máy</th><th>Tên</th><th>Nguyên Liệu</th><th>Giây</th><th>Giá Bán</th><th>EXP</th><th>Xóa</th></tr></thead>
+                    <tbody>
+                        ${this.data.recipes.map(r => `
+                        <tr>
+                            <td><code>${r.code}</code></td>
+                            <td>${r.machine_code}</td>
+                            <td><strong>${r.name}</strong></td>
+                            <td><code>${JSON.stringify(r.ingredients)}</code></td>
+                            <td>${r.craft_time}s</td>
+                            <td>🪙${r.sell_price}</td>
+                            <td>+${r.exp_reward}</td>
+                            <td><button class="btn-glossy btn-red btn-xs" onclick="AdminUI.deleteItem('recipes','${r.code}')">Xóa</button></td>
+                        </tr>`).join('')}
+                    </tbody>
+                </table>
+            </div>
+        </div>`;
+    },
+
+    async saveMachine(e) {
+        e.preventDefault();
+        const body = Object.fromEntries(new FormData(e.target).entries());
+        try {
+            const res = await API.post('/api/admin/machines', body);
+            SoundFX.playCoin();
+            Game.toast(res.message);
+            await this.reload();
+        } catch (err) { Game.toast(err.message, 'error'); }
+    },
+
+    async saveRecipe(e) {
+        e.preventDefault();
+        const body = Object.fromEntries(new FormData(e.target).entries());
+        try {
+            body.ingredients = JSON.parse(body.ingredients);
+        } catch {
+            Game.toast('Nguyên liệu phải là JSON hợp lệ, ví dụ: {"rose":2,"daisy":1}', 'error');
+            return;
+        }
+        try {
+            const res = await API.post('/api/admin/recipes', body);
+            SoundFX.playCoin();
+            Game.toast(res.message);
+            await this.reload();
+        } catch (err) { Game.toast(err.message, 'error'); }
+    },
+
+    async deleteItem(endpoint, code) {
+        if (!confirm(`Bạn có chắc muốn xóa "${code}" không?`)) return;
+        try {
+            await API.del(`/api/admin/${endpoint}`, { code });
+            SoundFX.playClick();
+            Game.toast(`Đã xóa ${code}!`);
+            await this.reload();
+        } catch (err) { Game.toast(err.message, 'error'); }
+    },
+
+    // ---- 5. USERS ----
+    renderUsersTab() {
+        return `
+        <div class="admin-section">
+            <h3>🎁 Tặng Vật Phẩm Cho Người Chơi</h3>
+            <form onsubmit="AdminUI.grantItem(event)">
+                <div class="admin-form-grid">
+                    <label><span>Người chơi</span>
+                        <select name="user_id">
+                            ${this.data.users.map(u => `<option value="${u.id}">#${u.id} ${u.username} (${u.display_name})</option>`).join('')}
+                        </select>
+                    </label>
+                    <label><span>Loại vật phẩm</span>
+                        <select name="item_type">
+                            <option value="pot">Chậu cây (pot)</option>
+                            <option value="crop">Nông sản (crop)</option>
+                            <option value="product">Thành phẩm (product)</option>
+                            <option value="special">Hỗ trợ (special)</option>
+                        </select>
+                    </label>
+                    <label><span>Mã vật phẩm (vd: dragon_legend, rose, upgrade_stone)</span>
+                        <input name="item_code" required value="dragon_legend" />
+                    </label>
+                    <label><span>Số lượng</span><input type="number" name="quantity" value="2" min="1" /></label>
+                </div>
+                <button type="submit" class="btn-glossy btn-purple btn-sm">🎁 Gửi Quà Ngay</button>
+            </form>
+        </div>
+
+        <div class="admin-section">
+            <h3>👥 Danh Sách Tài Khoản (${this.data.users.length})</h3>
+            <div class="admin-table-wrap">
+                <table class="admin-table">
+                    <thead><tr><th>ID</th><th>Tài Khoản</th><th>Tên</th><th>Quyền</th><th>Cấp</th><th>Vàng</th><th>Kim Cương</th><th>Tầng Mây</th><th>Khóa</th><th>Lưu</th></tr></thead>
+                    <tbody>
+                        ${this.data.users.map(u => `
+                        <tr id="user-row-${u.id}">
+                            <td>#${u.id}</td>
+                            <td><code>${u.username}</code></td>
+                            <td><input type="text" data-f="display_name" value="${u.display_name}" style="width:120px;" /></td>
+                            <td>
+                                <select data-f="role">
+                                    <option value="player" ${u.role === 'player' ? 'selected' : ''}>Player</option>
+                                    <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin</option>
+                                </select>
+                            </td>
+                            <td><input type="number" data-f="level" value="${u.level}" min="1" /></td>
+                            <td><input type="number" data-f="gold" value="${u.gold}" min="0" /></td>
+                            <td><input type="number" data-f="diamonds" value="${u.diamonds}" min="0" /></td>
+                            <td><input type="number" data-f="floors_unlocked" value="${u.floors_unlocked}" min="1" max="8" /></td>
+                            <td><input type="checkbox" data-f="is_banned" ${u.is_banned ? 'checked' : ''} style="width:20px;" /></td>
+                            <td><button class="btn-glossy btn-green btn-xs" onclick="AdminUI.saveUser(${u.id})">Lưu</button></td>
+                        </tr>`).join('')}
+                    </tbody>
+                </table>
+            </div>
+        </div>`;
+    },
+
+    async saveUser(userId) {
+        const row = document.getElementById(`user-row-${userId}`);
+        if (!row) return;
+        const payload = { user_id: userId };
+        row.querySelectorAll('[data-f]').forEach(inp => {
+            const k = inp.dataset.f;
+            payload[k] = inp.type === 'checkbox' ? inp.checked : (inp.type === 'number' ? Number(inp.value) : inp.value);
+        });
+        try {
+            const res = await API.post('/api/admin/users/update', payload);
+            SoundFX.playCoin();
+            Game.toast(res.message);
+            await this.reload();
+        } catch (err) { Game.toast(err.message, 'error'); }
+    },
+
+    async grantItem(e) {
+        e.preventDefault();
+        const body = Object.fromEntries(new FormData(e.target).entries());
+        try {
+            const res = await API.post('/api/admin/users/grant-item', body);
+            SoundFX.playLevelUp();
+            Game.toast(res.message);
+        } catch (err) { Game.toast(err.message, 'error'); }
+    }
+};

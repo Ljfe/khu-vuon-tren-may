@@ -1,0 +1,1815 @@
+// Core gameplay & UI controller for Khu Vuon Tren May
+const AuthUI = {
+    switchTab(tab) {
+        document.querySelectorAll('.auth-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+        document.getElementById('login-form').classList.toggle('hidden', tab !== 'login');
+        document.getElementById('register-form').classList.toggle('hidden', tab !== 'register');
+        this.showError('');
+    },
+
+    fillDemo(u, p) {
+        this.switchTab('login');
+        document.getElementById('login-username').value = u;
+        document.getElementById('login-password').value = p;
+        SoundFX.playClick();
+    },
+
+    showError(msg) {
+        const el = document.getElementById('auth-error');
+        if (!msg) {
+            el.classList.add('hidden');
+            el.textContent = '';
+        } else {
+            el.classList.remove('hidden');
+            el.textContent = msg;
+        }
+    },
+
+    async handleLogin(e) {
+        e.preventDefault();
+        this.showError('');
+        const username = document.getElementById('login-username').value.trim();
+        const password = document.getElementById('login-password').value;
+        try {
+            const res = await API.post('/api/auth/login', { username, password });
+            API.setToken(res.token);
+            SoundFX.playHarvest();
+            Game.enterGame(res.state);
+        } catch (err) {
+            SoundFX.playError();
+            this.showError(err.message);
+        }
+    },
+
+    async handleRegister(e) {
+        e.preventDefault();
+        this.showError('');
+        const username = document.getElementById('reg-username').value.trim();
+        const display_name = document.getElementById('reg-display').value.trim();
+        const password = document.getElementById('reg-password').value;
+        try {
+            const res = await API.post('/api/auth/register', { username, display_name, password });
+            API.setToken(res.token);
+            SoundFX.playLevelUp();
+            Game.enterGame(res.state);
+            Game.toast('Chào mừng đến với Khu Vườn Trên Mây! 🌤️');
+        } catch (err) {
+            SoundFX.playError();
+            this.showError(err.message);
+        }
+    },
+
+    async logout() {
+        try { await API.post('/api/auth/logout'); } catch (e) {}
+        API.setToken('');
+        Game.stopTimers();
+        document.getElementById('game-screen').classList.add('hidden');
+        document.getElementById('auth-screen').classList.remove('hidden');
+        document.getElementById('admin-overlay').classList.add('hidden');
+        Game.closeModal();
+    }
+};
+
+const DECOR_CATALOG = [
+    {
+        code: 'decor_windchime',
+        name: 'Chuông Gió Pha Lê Vỏ Sò',
+        slot: 'hang_left',
+        img: 'assets/decor/decor_windchime.png?v=202612251347',
+        price: 300,
+        buff: '+5% EXP tầng mây',
+        shortBuff: '+5% EXP',
+        desc: 'Treo dưới bụng đám mây, đung đưa trong gió tạo tiếng chuông dịu êm.'
+    },
+    {
+        code: 'decor_lantern',
+        name: 'Đèn Lồng Đỏ Viền Vàng',
+        slot: 'hang_right',
+        img: 'assets/decor/decor_lantern.png?v=202612251347',
+        price: 350,
+        buff: '+5% Vàng thu hoạch',
+        shortBuff: '+5% Vàng',
+        desc: 'Treo dưới đáy mây tỏa ánh sáng ấm áp may mắn cho cả tầng.'
+    },
+    {
+        code: 'decor_angel',
+        name: 'Tượng Thiên Thần Ôm Sao',
+        slot: 'edge',
+        img: 'assets/decor/decor_angel.png?v=202612251347',
+        price: 550,
+        buff: '-5% Thời gian lớn',
+        shortBuff: '-5% Giờ lớn',
+        desc: 'Đặt ở mép phải đám mây, bảo hộ khu vườn không che chậu cây.'
+    },
+    {
+        code: 'decor_butterfly',
+        name: 'Đàn Bướm Phát Sáng',
+        slot: 'fly',
+        img: 'assets/decor/decor_butterfly.png?v=202612251347',
+        price: 480,
+        buff: '+5% Tỉ lệ Bọ & EXP',
+        shortBuff: '+5% Bọ',
+        desc: 'Đàn bướm xanh-vàng bay lượn nhấp nhô lung linh quanh tầng mây.'
+    }
+];
+
+const CloudDecor = {
+    key() {
+        const u = Game.state?.user?.username || 'guest';
+        return `kvtm_decor_v1_${u}`;
+    },
+    load() {
+        try {
+            const raw = localStorage.getItem(this.key());
+            if (raw) return JSON.parse(raw);
+        } catch (e) {}
+        // Give starter demo windchime & butterfly on Floor 1 for admin so it's immediately visible!
+        if (Game.state?.user?.username === 'admin') {
+            const def = { owned: ['decor_windchime', 'decor_lantern', 'decor_angel', 'decor_butterfly'], floors: { '0': ['decor_windchime', 'decor_lantern', 'decor_angel', 'decor_butterfly'] } };
+            this.save(def);
+            return def;
+        }
+        return { owned: [], floors: {} };
+    },
+    save(data) {
+        try { localStorage.setItem(this.key(), JSON.stringify(data)); } catch (e) {}
+    },
+    buy(code) {
+        const item = DECOR_CATALOG.find(d => d.code === code);
+        if (!item) return;
+        const data = this.load();
+        if (data.owned.includes(code)) {
+            Game.toast('Bạn đã sở hữu đồ trang trí này rồi!', 'info');
+            return;
+        }
+        if ((Game.state?.user?.gold || 0) < item.price) {
+            SoundFX.playError();
+            Game.toast(`Cần 🪙 ${item.price} Vàng để mua ${item.name}!`, 'error');
+            return;
+        }
+        data.owned.push(code);
+        this.save(data);
+        SoundFX.playFanfare();
+        Game.toast(`Đã mua ${item.name}! Hãy chọn tầng mây để gắn nhé 🎀`);
+        Game.renderModalContent();
+    },
+    toggleFloor(floorIdx, code) {
+        const data = this.load();
+        const fk = String(floorIdx);
+        const list = data.floors[fk] || [];
+        if (list.includes(code)) {
+            data.floors[fk] = list.filter(c => c !== code);
+            SoundFX.playClick();
+            Game.toast(`Đã tháo khỏi Tầng Mây ${floorIdx + 1}`, 'info');
+        } else {
+            list.push(code);
+            data.floors[fk] = list;
+            SoundFX.playFanfare();
+            Game.toast(`Đã gắn trang trí lên Tầng Mây ${floorIdx + 1} ✨`);
+        }
+        this.save(data);
+        Game.renderGarden();
+        Game.renderModalContent();
+    },
+    getFloorDecor(floorIdx) {
+        const data = this.load();
+        const codes = data.floors[String(floorIdx)] || [];
+        return codes.map(c => DECOR_CATALOG.find(d => d.code === c)).filter(Boolean);
+    }
+};
+
+const Game = {
+    state: null,
+    serverOffset: 0,
+    selectedSeed: null,
+    activeModal: null,
+    activeSubTab: 'pots',
+    potFilter: 'all',
+    seedFilter: 'all',
+    decorTargetFloor: 0,
+    lastGold: null,
+    lastDiamonds: null,
+    visitingFriend: null,
+    rafId: null,
+    lastTickTs: 0,
+    lastMachineModalTs: 0,
+    pollTimer: null,
+    floorObserver: null,
+    _slotCache: {},
+    MAX_FX_PARTICLES: 18,
+    wheelAngle: 0,
+    spinning: false,
+
+    async init() {
+        if (API.token) {
+            try {
+                const st = await API.get('/api/state');
+                this.enterGame(st);
+                return;
+            } catch (e) {
+                API.setToken('');
+            }
+        }
+        document.getElementById('auth-screen').classList.remove('hidden');
+    },
+
+    enterGame(state) {
+        this.visitingFriend = null;
+        document.getElementById('auth-screen').classList.add('hidden');
+        document.getElementById('game-screen').classList.remove('hidden');
+        document.getElementById('visit-banner').classList.add('hidden');
+        this.applyState(state);
+        const airArt = document.getElementById('sky-airship-art');
+        if (airArt) airArt.innerHTML = Sprites.floatingAirship();
+        if (!this.selectedSeed && state.catalog.plants.length > 0) {
+            this.selectedSeed = state.catalog.plants[0].code;
+        }
+        this.renderQuickSeeds();
+        this.startTimers();
+        if (!this._resizeBound) {
+            this._resizeBound = true;
+            let rzTimer = null;
+            window.addEventListener('resize', () => {
+                clearTimeout(rzTimer);
+                rzTimer = setTimeout(() => this.updateBeanstalkHeight(), 150);
+            });
+        }
+        // Scroll smoothly to bottom (Floor 1)
+        const vp = document.getElementById('garden-viewport');
+        setTimeout(() => { vp.scrollTop = vp.scrollHeight; }, 80);
+    },
+
+    startTimers() {
+        this.stopTimers();
+        this.lastTickTs = 0;
+        const loop = (ts) => {
+            if (!this.lastTickTs || ts - this.lastTickTs >= 350) {
+                this.lastTickTs = ts;
+                this.onTick(ts);
+            }
+            this.rafId = requestAnimationFrame(loop);
+        };
+        this.rafId = requestAnimationFrame(loop);
+        this.pollTimer = setInterval(() => this.refreshState(true), 20000);
+    },
+
+    stopTimers() {
+        if (this.rafId) cancelAnimationFrame(this.rafId);
+        if (this.pollTimer) clearInterval(this.pollTimer);
+        if (this.floorObserver) {
+            this.floorObserver.disconnect();
+            this.floorObserver = null;
+        }
+        this.rafId = null;
+        this.pollTimer = null;
+    },
+
+    nowSec() {
+        return Date.now() / 1000 + this.serverOffset;
+    },
+
+    applyState(st) {
+        if (!st) return;
+        this.state = st;
+        if (st.server_time) {
+            this.serverOffset = st.server_time - Date.now() / 1000;
+        }
+        this.renderHUD();
+        this.renderGarden();
+        this.renderQuickSeeds();
+        if (this.activeModal) {
+            this.renderModalContent();
+        }
+    },
+
+    async refreshState(silent = false) {
+        if (!API.token) return;
+        try {
+            const st = await API.get('/api/state');
+            this.applyState(st);
+        } catch (e) {
+            if (!silent) this.toast(e.message, 'error');
+        }
+    },
+
+    toast(msg, type = 'success') {
+        const container = document.getElementById('toast-container');
+        const el = document.createElement('div');
+        el.className = `toast ${type}`;
+        el.textContent = msg;
+        container.appendChild(el);
+        setTimeout(() => {
+            el.style.opacity = '0';
+            el.style.transition = 'opacity 0.3s';
+            setTimeout(() => el.remove(), 320);
+        }, 2800);
+    },
+
+    pruneFxParticles(layer) {
+        while (layer.children.length >= this.MAX_FX_PARTICLES) {
+            layer.firstElementChild.remove();
+        }
+    },
+
+    spawnFloatText(slotId, text) {
+        const slotEl = document.querySelector(`[data-slot-id="${slotId}"]`);
+        const layer = document.getElementById('fx-layer');
+        if (!layer) return;
+        this.pruneFxParticles(layer);
+        const rect = slotEl ? slotEl.getBoundingClientRect() : { left: window.innerWidth / 2, top: window.innerHeight / 2, width: 0 };
+        const el = document.createElement('div');
+        el.className = 'float-pop';
+        el.textContent = text;
+        el.style.left = `${rect.left + rect.width / 2}px`;
+        el.style.top = `${rect.top + 24}px`;
+        layer.appendChild(el);
+        setTimeout(() => el.remove(), 1400);
+    },
+
+    animateCounter(textId, pillId, fromVal, toVal) {
+        const el = document.getElementById(textId);
+        if (!el) return;
+        if (fromVal === null || fromVal === toVal) {
+            el.textContent = toVal.toLocaleString('vi-VN');
+            return;
+        }
+        const pill = document.getElementById(pillId);
+        if (pill) {
+            pill.classList.add('hud-bump');
+            setTimeout(() => pill.classList.remove('hud-bump'), 220);
+        }
+        const start = performance.now();
+        const dur = 420;
+        const step = (now) => {
+            const t = Math.min(1, (now - start) / dur);
+            const cur = Math.round(fromVal + (toVal - fromVal) * t);
+            el.textContent = cur.toLocaleString('vi-VN');
+            if (t < 1) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+    },
+
+    spawnFlyToHUD(slotId, iconSrc, targetPillId) {
+        const slotEl = document.querySelector(`[data-slot-id="${slotId}"]`);
+        const targetEl = document.getElementById(targetPillId);
+        const layer = document.getElementById('fx-layer');
+        if (!layer || !targetEl) return;
+        this.pruneFxParticles(layer);
+        const sRect = slotEl ? slotEl.getBoundingClientRect() : { left: window.innerWidth / 2, top: window.innerHeight / 2, width: 0, height: 0 };
+        const tRect = targetEl.getBoundingClientRect();
+        const startX = sRect.left + sRect.width / 2 - 15;
+        const startY = sRect.top + 20;
+        const dx = (tRect.left + tRect.width / 2 - 15) - startX;
+        const dy = (tRect.top + tRect.height / 2 - 15) - startY;
+
+        const img = document.createElement('img');
+        img.src = iconSrc;
+        img.className = 'fly-reward';
+        img.style.left = `${startX}px`;
+        img.style.top = `${startY}px`;
+        img.style.transform = 'translate3d(0, 0, 0) scale(1.15)';
+        layer.appendChild(img);
+
+        requestAnimationFrame(() => {
+            img.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(0.55)`;
+            img.style.opacity = '0.25';
+        });
+        setTimeout(() => img.remove(), 820);
+    },
+
+    toggleSound() {
+        const on = SoundFX.toggle();
+        document.getElementById('btn-sound').textContent = on ? '🔊' : '🔇';
+    },
+
+    fmtTime(sec) {
+        sec = Math.max(0, Math.ceil(sec));
+        const m = Math.floor(sec / 60);
+        const s = sec % 60;
+        return m > 0 ? `${m}p${s < 10 ? '0' : ''}${s}s` : `${s}s`;
+    },
+
+    getPlant(code) {
+        return (this.state?.catalog?.plants || []).find(p => p.code === code);
+    },
+    getPot(code) {
+        return (this.state?.catalog?.pots || []).find(p => p.code === code);
+    },
+    getMachine(code) {
+        return (this.state?.catalog?.machines || []).find(m => m.code === code);
+    },
+    getRecipe(code) {
+        return (this.state?.catalog?.recipes || []).find(r => r.code === code);
+    },
+    getItemName(type, code) {
+        if (type === 'crop') return this.getPlant(code)?.name || code;
+        if (type === 'pot') return this.getPot(code)?.name || code;
+        if (type === 'product') return this.getRecipe(code)?.name || code;
+        if (code === 'fertilizer') return 'Phân Bón Thần Kỳ';
+        if (code === 'upgrade_stone') return 'Đá Nâng Cấp Chậu';
+        if (code === 'lucky_charm') return 'Cỏ 4 Lá May Mắn';
+        return code;
+    },
+    getInvQty(type, code) {
+        const found = (this.state?.inventory || []).find(i => i.item_type === type && i.item_code === code);
+        return found ? found.quantity : 0;
+    },
+
+    renderHUD() {
+        const u = this.state.user;
+        document.getElementById('hud-level').textContent = u.level;
+        document.getElementById('hud-name').textContent = u.display_name;
+        document.getElementById('hud-role-badge').classList.toggle('hidden', u.role !== 'admin');
+        document.getElementById('btn-admin-panel').classList.toggle('hidden', u.role !== 'admin');
+
+        const pct = Math.min(100, Math.round((u.exp / Math.max(1, u.exp_needed)) * 100));
+        document.getElementById('hud-exp-bar').style.width = `${pct}%`;
+        document.getElementById('hud-exp-text').textContent = `${u.exp} / ${u.exp_needed} EXP`;
+
+        this.animateCounter('hud-gold', 'hud-gold-pill', this.lastGold, u.gold);
+        this.animateCounter('hud-diamonds', 'hud-diamond-pill', this.lastDiamonds, u.diamonds);
+        this.lastGold = u.gold;
+        this.lastDiamonds = u.diamonds;
+
+        document.getElementById('hud-rep').textContent = u.reputation.toLocaleString('vi-VN');
+        document.getElementById('hud-barn').textContent = `${this.state.warehouse_used}/${u.warehouse_capacity}`;
+        document.getElementById('btn-sound').textContent = SoundFX.enabled ? '🔊' : '🔇';
+
+        // Badges
+        document.getElementById('badge-daily').classList.toggle('hidden', !u.daily_available);
+
+        const readyQuests = (this.state.daily_quests || []).filter(q => !q.claimed && q.progress >= q.target).length;
+        const bq = document.getElementById('badge-quests');
+        bq.textContent = readyQuests;
+        bq.classList.toggle('hidden', readyQuests === 0);
+
+        const readyOrders = (this.state.orders || []).filter(o =>
+            o.items.every(it => this.getInvQty(it.type, it.code) >= it.qty)
+        ).length;
+        const bo = document.getElementById('badge-orders');
+        bo.textContent = readyOrders;
+        bo.classList.toggle('hidden', readyOrders === 0);
+
+        const airBtn = document.getElementById('sky-airship-btn');
+        const airTag = document.getElementById('sky-airship-tag');
+        if (airBtn) airBtn.classList.toggle('ready-glow', readyOrders > 0);
+        if (airTag) airTag.textContent = readyOrders > 0 ? `📦 Giao Ngay (${readyOrders})` : '🎈 Đơn Hàng';
+
+        const bugsCount = (this.state.garden_slots || []).filter(s => s.has_bug).length;
+        const bb = document.getElementById('badge-bugs');
+        if (bb) {
+            bb.textContent = bugsCount;
+            bb.classList.toggle('hidden', bugsCount === 0);
+        }
+
+        const now = this.nowSec();
+        const readyMachines = (this.state.user_machines || []).filter(m =>
+            m.crafting_recipe && now >= (m.craft_started_at || 0) + (m.craft_duration || 0)
+        ).length;
+        document.getElementById('badge-machines').classList.toggle('hidden', readyMachines === 0);
+
+        const readyHarvest = (this.state.garden_slots || []).filter(s =>
+            s.plant_code && now >= (s.planted_at || 0) + (s.grow_duration || 0)
+        ).length;
+        const bh = document.getElementById('badge-harvest');
+        bh.textContent = readyHarvest;
+        bh.classList.toggle('hidden', readyHarvest === 0);
+    },
+
+    renderQuickSeeds() {
+        const container = document.getElementById('quick-seeds');
+        if (!this.state) return;
+        const lvl = this.state.user.level;
+        container.innerHTML = this.state.catalog.plants.map(p => {
+            const locked = lvl < p.unlock_level;
+            const active = this.selectedSeed === p.code;
+            return `
+            <div class="seed-chip ${active ? 'active' : ''} ${locked ? 'locked' : ''}"
+                 onclick="Game.selectSeed('${p.code}')"
+                 title="${p.name} — Lớn: ${p.grow_time}s | Bán: ${p.sell_price}🪙 | EXP: +${p.exp_reward}">
+                ${Sprites.plant(p, 3, 30)}
+                <div class="seed-chip-info">
+                    <span class="seed-chip-name">${p.name}</span>
+                    <span class="seed-chip-price">${locked ? `🔒 Cấp ${p.unlock_level}` : `🪙 ${p.seed_price} • ⏱${p.grow_time}s`}</span>
+                </div>
+            </div>`;
+        }).join('');
+    },
+
+    selectSeed(code) {
+        const p = this.getPlant(code);
+        if (!p) return;
+        if (this.state.user.level < p.unlock_level) {
+            this.toast(`Cần đạt Cấp ${p.unlock_level} để mở khóa ${p.name}!`, 'error');
+            SoundFX.playError();
+            return;
+        }
+        this.selectedSeed = this.selectedSeed === code ? null : code;
+        SoundFX.playClick();
+        this.renderQuickSeeds();
+    },
+
+    getSlotGrowth(slot) {
+        if (!slot.plant_code) return { stage: -1, remaining: 0, ready: false, progress: 0 };
+        const now = this.nowSec();
+        const elapsed = Math.max(0, now - (slot.planted_at || 0));
+        const dur = Math.max(1, slot.grow_duration || 1);
+        const progress = Math.min(1, elapsed / dur);
+        const remaining = Math.max(0, dur - elapsed);
+        let stage = 0;
+        if (progress >= 1) stage = 3;
+        else if (progress >= 0.6) stage = 2;
+        else if (progress >= 0.25) stage = 1;
+        return { stage, remaining, ready: progress >= 1, progress };
+    },
+
+    renderGarden() {
+        const container = document.getElementById('floors-container');
+        const isVisiting = !!this.visitingFriend;
+        const slots = isVisiting ? this.visitingFriend.garden_slots : this.state.garden_slots;
+        const floorsUnlocked = isVisiting ? this.visitingFriend.owner.floors_unlocked : this.state.user.floors_unlocked;
+        const cfg = this.state.config;
+        const maxFloors = Number(cfg.max_floors || 8);
+
+        let html = '';
+
+        // Next locked floor card at top (only for own garden)
+        if (!isVisiting && floorsUnlocked < maxFloors) {
+            const reqLvl = 1 + (floorsUnlocked - 1) * Number(cfg.floor_unlock_level_step || 2);
+            const cost = Math.max(300, Number(cfg.floor_unlock_base_gold || 600) + (floorsUnlocked - 2) * Number(cfg.floor_unlock_gold_step || 950));
+            const canUnlock = this.state.user.level >= reqLvl && this.state.user.gold >= cost;
+            html += `
+            <div class="cloud-floor cloud-floor-locked">
+                ${Sprites.cloudIsland(floorsUnlocked + 1, true)}
+                <h3>☁️ Tầng Mây ${floorsUnlocked + 1} (Đang Khóa)</h3>
+                <p>Mở thêm 6 vị trí đặt chậu mới trên cây đậu thần! Yêu cầu: <strong>Cấp ${reqLvl}</strong> & <strong>🪙 ${cost.toLocaleString('vi-VN')} Vàng</strong></p>
+                <button class="btn-glossy ${canUnlock ? 'btn-amber' : 'btn-gray'} btn-sm" onclick="Game.unlockFloor()">
+                    🔓 Mở Khóa Tầng Mây ${floorsUnlocked + 1}
+                </button>
+            </div>`;
+        }
+
+        // Render unlocked floors from TOP to BOTTOM
+        for (let fl = floorsUnlocked - 1; fl >= 0; fl--) {
+            const floorSlots = slots.filter(s => s.floor_index === fl);
+            const emptyPotsOnFloor = floorSlots.filter(s => s.pot_code && !s.plant_code).length;
+            const decors = isVisiting ? [] : CloudDecor.getFloorDecor(fl);
+            const decorHtml = decors.map(d => {
+                if (d.slot === 'hang_left') return `<img src="${d.img}" alt="${d.name}" class="cloud-decor-hang hang-left" draggable="false" />`;
+                if (d.slot === 'hang_right') return `<img src="${d.img}" alt="${d.name}" class="cloud-decor-hang hang-right" draggable="false" />`;
+                if (d.slot === 'edge') return `<img src="${d.img}" alt="${d.name}" class="cloud-decor-edge" draggable="false" />`;
+                return `<img src="${d.img}" alt="${d.name}" class="cloud-decor-fly" draggable="false" />`;
+            }).join('');
+
+            html += `
+            <section class="cloud-floor" data-floor="${fl}">
+                ${Sprites.cloudIsland(fl + 1, false)}
+                ${decorHtml}
+                <div class="floor-header">
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                        <span class="floor-badge">🌿 Tầng Mây ${fl + 1}</span>
+                        ${decors.length > 0 ? `<span class="floor-decor-buffs">🎀 ${decors.map(d => d.shortBuff || d.buff).join(' • ')}</span>` : ''}
+                    </div>
+                    ${!isVisiting && emptyPotsOnFloor > 0 && this.selectedSeed ? `
+                        <button class="btn-glossy btn-green btn-xs" onclick="Game.plantAllWithSelected()">
+                            🌱 Gieo nhanh tất cả chậu trống
+                        </button>
+                    ` : ''}
+                </div>
+                <div class="slots-row">
+                    ${floorSlots.map(s => this.renderSlotHTML(s, isVisiting)).join('')}
+                </div>
+            </section>`;
+        }
+
+        container.innerHTML = html;
+        this._slotCache = {};
+        this.setupFloorObserver();
+        this.updateBeanstalkHeight();
+        requestAnimationFrame(() => this.updateBeanstalkHeight());
+    },
+
+    updateBeanstalkHeight() {
+        const spine = document.getElementById('beanstalk-spine');
+        const container = document.getElementById('floors-container');
+        if (!spine || !container) return;
+        const spineW = Math.max(96, spine.getBoundingClientRect().width || 160);
+        const segH = spineW * (280 / 260);
+        const topH = segH;
+        const baseH = spineW * (200 / 260);
+        const targetH = Math.max(container.scrollHeight, container.getBoundingClientRect().height) + 40;
+        const totalSegs = Math.max(3, Math.ceil((targetH - topH - baseH) / Math.max(80, segH)) + 1);
+        if (this._lastBeanstalkSegs !== totalSegs) {
+            this._lastBeanstalkSegs = totalSegs;
+            spine.innerHTML = Sprites.beanstalkStack(totalSegs);
+        }
+    },
+
+    setupFloorObserver() {
+        if (!('IntersectionObserver' in window)) return;
+        if (this.floorObserver) this.floorObserver.disconnect();
+        const vp = document.getElementById('garden-viewport');
+        this.floorObserver = new IntersectionObserver((entries) => {
+            for (const entry of entries) {
+                entry.target.classList.toggle('offscreen-paused', !entry.isIntersecting);
+            }
+        }, { root: vp, rootMargin: '120px 0px' });
+        document.querySelectorAll('#floors-container .cloud-floor').forEach(el => {
+            this.floorObserver.observe(el);
+        });
+    },
+
+    renderSlotHTML(slot, isVisiting) {
+        if (!slot.pot_code) {
+            return `
+            <div class="garden-slot" onclick="${isVisiting ? '' : `Game.onSlotClick(${slot.id})`}" title="${isVisiting ? 'Ô trống' : 'Bấm để đặt chậu cây'}">
+                <div class="slot-empty-pad">${isVisiting ? '☁️' : '+'}</div>
+                <span style="font-size:11px;font-weight:800;color:#0369a1;">${isVisiting ? 'Trống' : 'Đặt Chậu'}</span>
+            </div>`;
+        }
+
+        const potObj = this.getPot(slot.pot_code);
+        const plantObj = slot.plant_code ? this.getPlant(slot.plant_code) : null;
+        const g = this.getSlotGrowth(slot);
+
+        let timerHtml = '';
+        if (plantObj) {
+            timerHtml = g.ready
+                ? `<div class="slot-timer-pill ready" data-slot-timer="${slot.id}">✨ Thu hoạch!</div>`
+                : `<div class="slot-timer-pill" data-slot-timer="${slot.id}">⏱ ${this.fmtTime(g.remaining)}</div>`;
+        } else if (!isVisiting) {
+            timerHtml = `<div class="slot-timer-pill" style="background:rgba(120,75,30,0.72);">${potObj ? potObj.name.replace('Chậu ', '') : 'Trống'}</div>`;
+        }
+
+        const bugHtml = (!isVisiting && slot.has_bug)
+            ? `<button class="slot-bug-btn" onclick="event.stopPropagation(); Game.catchBug(${slot.id})" title="Bấm để bắt bọ/bướm nhận thưởng!">${Sprites.bug(slot.bug_type || 'butterfly', 36)}</button>`
+            : '';
+
+        const potGearHtml = (!isVisiting && !slot.plant_code)
+            ? `<button class="slot-gear-btn" onclick="event.stopPropagation(); Game.openSlotMenu(${slot.id})" title="Nâng cấp / Cất chậu">⚙️</button>`
+            : '';
+
+        const waterHtml = slot.watered && plantObj && !g.ready
+            ? `<span class="slot-water-drop" title="Đã tưới nước">💧</span>`
+            : '';
+
+        return `
+        <div class="garden-slot" data-slot-id="${slot.id}" onclick="${isVisiting ? '' : `Game.onSlotClick(${slot.id})`}">
+            <div class="slot-visual">
+                ${bugHtml}
+                ${potGearHtml}
+                ${waterHtml}
+                <div class="slot-plant-wrap">
+                    ${plantObj ? Sprites.plant(plantObj, g.stage, 84) : ''}
+                </div>
+                <div class="slot-pot-wrap">
+                    ${Sprites.pot(potObj, slot.pot_level || 0, 76)}
+                </div>
+                ${timerHtml}
+            </div>
+        </div>`;
+    },
+
+    onTick(ts = 0) {
+        if (!this.state) return;
+        let readyHarvest = 0;
+
+        for (const slot of this.state.garden_slots) {
+            if (!slot.plant_code) continue;
+            const g = this.getSlotGrowth(slot);
+            if (g.ready) readyHarvest++;
+
+            const prev = this._slotCache[slot.id] || {};
+            const nextText = g.ready ? '✨ Thu hoạch!' : `⏱ ${this.fmtTime(g.remaining)}`;
+
+            // Dirty-check 1: only update timer text/class if changed
+            if (prev.text !== nextText || prev.ready !== g.ready) {
+                const el = document.querySelector(`[data-slot-timer="${slot.id}"]`);
+                if (el) {
+                    el.textContent = nextText;
+                    if (g.ready && !el.classList.contains('ready')) el.classList.add('ready');
+                }
+            }
+
+            // Dirty-check 2: only swap the individual slot's plant sprite when stage transitions (0->1->2->3)
+            if (prev.stage !== undefined && prev.stage !== g.stage) {
+                const slotEl = document.querySelector(`[data-slot-id="${slot.id}"] .slot-plant-wrap`);
+                if (slotEl) {
+                    slotEl.innerHTML = Sprites.plant(this.getPlant(slot.plant_code), g.stage, 84);
+                }
+            }
+
+            this._slotCache[slot.id] = { text: nextText, ready: g.ready, stage: g.stage };
+        }
+
+        // Dirty-check harvest badge
+        const bh = document.getElementById('badge-harvest');
+        if (bh && this._lastReadyHarvest !== readyHarvest) {
+            this._lastReadyHarvest = readyHarvest;
+            bh.textContent = readyHarvest;
+            bh.classList.toggle('hidden', readyHarvest === 0);
+        }
+
+        // Update live machine modal timers once per second when open
+        if (this.activeModal === 'machines' && ts - this.lastMachineModalTs >= 1000) {
+            this.lastMachineModalTs = ts;
+            this.renderModalContent();
+        }
+    },
+
+    async onSlotClick(slotId) {
+        const slot = this.state.garden_slots.find(s => s.id === slotId);
+        if (!slot) return;
+
+        // 1. No pot -> open pot picker
+        if (!slot.pot_code) {
+            this.openPotPicker(slotId);
+            return;
+        }
+
+        // 2. Empty pot -> if quick seed selected, plant immediately! Else open slot menu
+        if (!slot.plant_code) {
+            if (this.selectedSeed) {
+                await this.plantSeed(slotId, this.selectedSeed, false);
+            } else {
+                this.openSlotMenu(slotId);
+            }
+            return;
+        }
+
+        // 3. Blooming plant -> harvest immediately!
+        const g = this.getSlotGrowth(slot);
+        if (g.ready) {
+            await this.harvestSlot(slotId);
+            return;
+        }
+
+        // 4. Growing plant -> open care menu (water, fertilize, instant, upgrade)
+        this.openSlotMenu(slotId);
+    },
+
+    async plantSeed(slotId, plantCode, plantAll = false) {
+        try {
+            const res = await API.post('/api/garden/plant', { slot_id: slotId, plant_code: plantCode, plant_all: plantAll });
+            SoundFX.playPlant();
+            if (slotId) this.spawnFloatText(slotId, '🌱 Đã gieo hạt!');
+            this.applyState(res.state);
+            this.toast(res.message);
+        } catch (e) {
+            SoundFX.playError();
+            this.toast(e.message, 'error');
+        }
+    },
+
+    async plantAllWithSelected() {
+        if (!this.selectedSeed) {
+            this.toast('Hãy chọn 1 loại hạt giống ở thanh dưới trước!', 'info');
+            return;
+        }
+        await this.plantSeed(0, this.selectedSeed, true);
+    },
+
+    async harvestSlot(slotId) {
+        try {
+            const res = await API.post('/api/garden/harvest', { slot_id: slotId, harvest_all: false });
+            SoundFX.playHarvest();
+            this.spawnFloatText(slotId, `✨ +${res.level_info?.exp_gained || 10} EXP`);
+            this.spawnFlyToHUD(slotId, 'assets/ui/icon_exp.png?v=202612251347', 'hud-exp-pill');
+            this.spawnFlyToHUD(slotId, 'assets/ui/icon_gold.png?v=202612251347', 'hud-gold-pill');
+            this.applyState(res.state);
+            this.toast(res.message);
+            if (res.level_info?.leveled_up) {
+                SoundFX.playLevelUp();
+                this.toast(`🎉 LÊN CẤP ${res.level_info.new_level}! Thưởng +${res.level_info.bonus_gold}🪙 & +${res.level_info.bonus_diamonds}💎!`, 'info');
+            }
+        } catch (e) {
+            SoundFX.playError();
+            this.toast(e.message, 'error');
+        }
+    },
+
+    async waterAll() {
+        const now = this.nowSec();
+        const targets = (this.state?.garden_slots || []).filter(s =>
+            s.plant_code && !s.watered && now < (s.planted_at || 0) + (s.grow_duration || 0)
+        );
+        if (targets.length === 0) {
+            this.toast('Không có cây nào đang lớn cần tưới nước!', 'info');
+            return;
+        }
+        let count = 0;
+        let lastState = null;
+        for (const s of targets) {
+            try {
+                const res = await API.post('/api/garden/water', { slot_id: s.id });
+                lastState = res.state;
+                this.spawnFloatText(s.id, '💧 -20% thời gian!');
+                count++;
+            } catch (e) {}
+        }
+        if (count > 0) {
+            SoundFX.playWater();
+            if (lastState) this.applyState(lastState);
+            this.toast(`💧 Đã tưới nước cho ${count} chậu cây!`);
+        }
+    },
+
+    async harvestAll() {
+        try {
+            const now = this.nowSec();
+            const readyIds = (this.state?.garden_slots || [])
+                .filter(s => s.plant_code && now >= (s.planted_at || 0) + (s.grow_duration || 0))
+                .map(s => s.id);
+            const res = await API.post('/api/garden/harvest', { harvest_all: true });
+            readyIds.slice(0, 6).forEach((sid, idx) => {
+                setTimeout(() => {
+                    SoundFX.playHarvest();
+                    this.spawnFlyToHUD(sid, 'assets/ui/icon_exp.png?v=202612251347', 'hud-exp-pill');
+                    this.spawnFlyToHUD(sid, 'assets/ui/icon_gold.png?v=202612251347', 'hud-gold-pill');
+                }, idx * 80);
+            });
+            if (readyIds.length === 0) SoundFX.playHarvest();
+            this.applyState(res.state);
+            this.toast(res.message);
+            if (res.level_info?.leveled_up) {
+                SoundFX.playLevelUp();
+                this.toast(`🎉 LÊN CẤP ${res.level_info.new_level}! Thưởng +${res.level_info.bonus_gold}🪙 & +${res.level_info.bonus_diamonds}💎!`, 'info');
+            }
+        } catch (e) {
+            SoundFX.playError();
+            this.toast(e.message, 'error');
+        }
+    },
+
+    async catchBug(slotId) {
+        try {
+            const res = await API.post('/api/garden/catch-bug', { slot_id: slotId });
+            SoundFX.playHarvest();
+            this.spawnFloatText(slotId, '✨ Bắt sâu thành công!');
+            this.spawnFlyToHUD(slotId, 'assets/ui/icon_gold.png?v=202612251347', 'hud-gold-pill');
+            this.spawnFlyToHUD(slotId, 'assets/ui/icon_exp.png?v=202612251347', 'hud-exp-pill');
+            this.applyState(res.state);
+            this.toast(res.message);
+        } catch (e) {
+            SoundFX.playError();
+            this.toast(e.message, 'error');
+        }
+    },
+
+    async catchAllBugs() {
+        const bugSlots = (this.state?.garden_slots || []).filter(s => s.has_bug);
+        if (bugSlots.length === 0) {
+            this.toast('Hiện chưa có sâu/bọ nào trên vườn!', 'info');
+            return;
+        }
+        let caught = 0;
+        let lastState = null;
+        for (const s of bugSlots) {
+            try {
+                const res = await API.post('/api/garden/catch-bug', { slot_id: s.id });
+                lastState = res.state;
+                this.spawnFloatText(s.id, '🦋 +Vàng & Đá!');
+                this.spawnFlyToHUD(s.id, 'assets/ui/icon_gold.png?v=202612251347', 'hud-gold-pill');
+                caught++;
+            } catch (e) {}
+        }
+        if (caught > 0) {
+            SoundFX.playFanfare();
+            if (lastState) this.applyState(lastState);
+            this.toast(`🥅 Đã dùng vợt bắt sạch ${caught} sâu/bọ trên vườn!`);
+        }
+    },
+
+    async unlockFloor() {
+        try {
+            const res = await API.post('/api/garden/unlock-floor', {});
+            SoundFX.playLevelUp();
+            this.applyState(res.state);
+            this.toast(res.message);
+        } catch (e) {
+            SoundFX.playError();
+            this.toast(e.message, 'error');
+        }
+    },
+
+    // ================= SLOT POPUP MODALS =================
+    openPotPicker(slotId) {
+        const myPots = (this.state.inventory || []).filter(i => i.item_type === 'pot' && i.quantity > 0);
+        this.activeModal = null;
+        document.getElementById('modal-title').textContent = '🪴 Chọn Chậu Đặt Lên Tầng Mây';
+        let body = '';
+        if (myPots.length === 0) {
+            body = `
+            <div style="text-align:center;padding:20px;">
+                <p style="font-weight:800;margin-bottom:12px;">Kho của bạn hiện chưa có chậu trống nào!</p>
+                <button class="btn-glossy btn-amber" onclick="Game.openModal('shop')">🛒 Mở Cửa Hàng Mua Chậu</button>
+            </div>`;
+        } else {
+            body = `<div class="cards-grid">` + myPots.map(item => {
+                const pot = this.getPot(item.item_code);
+                return `
+                <div class="item-card">
+                    <div class="item-card-top">
+                        ${Sprites.pot(pot, 0, 56)}
+                        <div>
+                            <div class="item-card-title">${pot ? pot.name : item.item_code}</div>
+                            <div class="item-card-sub">Trong kho: <strong>x${item.quantity}</strong></div>
+                        </div>
+                    </div>
+                    <div class="item-tags">
+                        <span class="tag tag-green">⚡ +${pot?.speed_bonus || 0}% Tốc độ</span>
+                        <span class="tag tag-blue">⭐ +${pot?.exp_bonus || 0}% EXP</span>
+                        <span class="tag tag-amber">🪙 +${pot?.gold_bonus || 0}% Vàng</span>
+                    </div>
+                    <button class="btn-glossy btn-green btn-sm" onclick="Game.placePot(${slotId}, '${item.item_code}')">Đặt Chậu Này</button>
+                </div>`;
+            }).join('') + `</div>`;
+        }
+        document.getElementById('modal-body').innerHTML = body;
+        document.getElementById('modal-backdrop').classList.remove('hidden');
+    },
+
+    async placePot(slotId, potCode) {
+        try {
+            const res = await API.post('/api/garden/place-pot', { slot_id: slotId, pot_code: potCode });
+            SoundFX.playPlant();
+            this.closeModal();
+            this.applyState(res.state);
+            this.toast(res.message);
+        } catch (e) {
+            SoundFX.playError();
+            this.toast(e.message, 'error');
+        }
+    },
+
+    openSlotMenu(slotId) {
+        const slot = this.state.garden_slots.find(s => s.id === slotId);
+        if (!slot) return;
+        const pot = this.getPot(slot.pot_code);
+        const plant = slot.plant_code ? this.getPlant(slot.plant_code) : null;
+        const g = this.getSlotGrowth(slot);
+        const cfg = this.state.config;
+        const curLvl = slot.pot_level || 0;
+        const maxLvl = Number(cfg.pot_upgrade_max_level || 5);
+        const upGold = Number(cfg.pot_upgrade_base_cost || 250) * (curLvl + 1);
+        const upStone = curLvl + 1;
+        const baseRate = Math.max(25, Number(cfg.pot_upgrade_base_rate || 85) - curLvl * 12);
+        const haveFert = this.getInvQty('special', 'fertilizer');
+        const haveStone = this.getInvQty('special', 'upgrade_stone');
+        const haveCharm = this.getInvQty('special', 'lucky_charm');
+
+        this.activeModal = null;
+        document.getElementById('modal-title').textContent = `🪴 ${pot?.name || 'Chậu Cây'} ${curLvl > 0 ? `(+${curLvl})` : ''}`;
+
+        let plantSection = '';
+        if (plant) {
+            plantSection = `
+            <div class="item-card" style="margin-bottom:14px;">
+                <div class="item-card-top">
+                    ${Sprites.plant(plant, g.stage, 64)}
+                    <div style="flex:1;">
+                        <div class="item-card-title">${plant.name}</div>
+                        <div class="item-card-sub">${g.ready ? '✨ Đã chín! Sẵn sàng thu hoạch!' : `⏱ Còn lại: ${this.fmtTime(g.remaining)}`}</div>
+                    </div>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;">
+                    ${!g.ready && !slot.watered ? `<button class="btn-glossy btn-blue btn-sm" onclick="Game.slotAction('water', ${slotId})">💧 Tưới Nước (-${cfg.water_speedup_percent}% thời gian)</button>` : ''}
+                    ${!g.ready ? `<button class="btn-glossy btn-green btn-sm" onclick="Game.slotAction('fertilize', ${slotId})">🧪 Bón Phân (Có: ${haveFert})</button>` : ''}
+                    ${!g.ready ? `<button class="btn-glossy btn-purple btn-sm" onclick="Game.slotAction('instant-grow', ${slotId})">💎 Chín Ngay (1💎)</button>` : ''}
+                    ${g.ready ? `<button class="btn-glossy btn-amber btn-sm" onclick="Game.harvestSlot(${slotId}); Game.closeModal()">🧺 Thu Hoạch Ngay</button>` : ''}
+                </div>
+            </div>`;
+        } else {
+            plantSection = `
+            <div class="item-card" style="margin-bottom:14px;">
+                <div class="item-card-title">🌱 Gieo Hạt Vào Chậu Này</div>
+                <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">
+                    ${this.state.catalog.plants.filter(p => this.state.user.level >= p.unlock_level).slice(0, 8).map(p => `
+                        <button class="btn-glossy btn-green btn-xs" onclick="Game.plantSeed(${slotId}, '${p.code}'); Game.closeModal()">
+                            ${p.name} (🪙${p.seed_price})
+                        </button>
+                    `).join('')}
+                </div>
+            </div>`;
+        }
+
+        const upgradeSection = `
+        <div class="item-card">
+            <div class="forge-stage">
+                <div id="forge-pot-halo" class="forge-pot-halo">
+                    ${Sprites.pot(pot, curLvl, 68)}
+                </div>
+                <div>
+                    <div class="item-card-title">🔨 Lò Ghép & Cường Hóa Chậu (+${curLvl} → +${Math.min(maxLvl, curLvl + 1)})</div>
+                    <div class="item-card-sub">Mỗi cấp cộng thêm +4% tốc độ lớn, +6% EXP, +5% Vàng!</div>
+                    <div class="item-tags" style="margin-top:4px;">
+                        <span class="tag tag-green">⚡ Tổng tốc độ: +${(pot?.speed_bonus || 0) + curLvl * 4}%</span>
+                        <span class="tag tag-blue">⭐ Tổng EXP: +${(pot?.exp_bonus || 0) + curLvl * 6}%</span>
+                        <span class="tag tag-amber">🪙 Tổng Vàng: +${(pot?.gold_bonus || 0) + curLvl * 5}%</span>
+                    </div>
+                </div>
+            </div>
+            ${curLvl < maxLvl ? `
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;font-weight:800;color:#6b3b1f;margin:8px 0;">
+                    <span>Chi phí: <strong>🪙 ${upGold}</strong></span>
+                    <span style="display:inline-flex;align-items:center;gap:4px;">
+                        <img src="assets/ui/item_star_stone.png?v=202612251347" width="22" height="22" alt="Đá" />
+                        <strong>${upStone} Đá Sao</strong> (Có: ${haveStone})
+                    </span>
+                    <span>• Tỉ lệ: <strong>${baseRate}%</strong></span>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                    <button class="btn-glossy btn-amber btn-sm" onclick="Game.upgradePot(${slotId}, false)">🔨 Nâng Cấp Thường (${baseRate}%)</button>
+                    <button class="btn-glossy btn-purple btn-sm" onclick="Game.upgradePot(${slotId}, true)">
+                        <img src="assets/ui/item_magic_dust.png?v=202612251347" width="20" height="20" alt="Bụi phép" />
+                        Dùng Bụi Phép (+20% • Có: ${haveCharm})
+                    </button>
+                </div>
+            ` : `<div class="tag tag-purple">🏆 Chậu đã đạt cấp cường hóa tối đa!</div>`}
+            ${!plant ? `<div style="margin-top:10px;border-top:1px dashed #e5c48c;padding-top:10px;">
+                <button class="btn-cloud btn-xs" onclick="Game.removePot(${slotId})">📦 Cất Chậu Về Kho</button>
+            </div>` : ''}
+        </div>`;
+
+        document.getElementById('modal-body').innerHTML = plantSection + upgradeSection;
+        document.getElementById('modal-backdrop').classList.remove('hidden');
+    },
+
+    async slotAction(action, slotId) {
+        try {
+            const res = await API.post(`/api/garden/${action}`, { slot_id: slotId });
+            if (action === 'water') SoundFX.playWater();
+            else SoundFX.playHarvest();
+            this.applyState(res.state);
+            this.toast(res.message);
+            this.openSlotMenu(slotId);
+        } catch (e) {
+            SoundFX.playError();
+            this.toast(e.message, 'error');
+        }
+    },
+
+    async upgradePot(slotId, useCharm) {
+        try {
+            const res = await API.post('/api/garden/upgrade-pot', { slot_id: slotId, use_charm: useCharm });
+            if (res.success) SoundFX.playFanfare();
+            else SoundFX.playError();
+            this.applyState(res.state);
+            this.toast(res.message, res.success ? 'success' : 'error');
+            this.openSlotMenu(slotId);
+            if (res.success) {
+                const halo = document.getElementById('forge-pot-halo');
+                if (halo) {
+                    halo.classList.add('forge-success');
+                    setTimeout(() => halo.classList.remove('forge-success'), 1500);
+                }
+            }
+        } catch (e) {
+            SoundFX.playError();
+            this.toast(e.message, 'error');
+        }
+    },
+
+    async removePot(slotId) {
+        try {
+            const res = await API.post('/api/garden/remove-pot', { slot_id: slotId });
+            SoundFX.playClick();
+            this.closeModal();
+            this.applyState(res.state);
+            this.toast(res.message);
+        } catch (e) {
+            SoundFX.playError();
+            this.toast(e.message, 'error');
+        }
+    },
+
+    // ================= MAIN FEATURE MODALS =================
+    openModal(type, subTab = null) {
+        SoundFX.playClick();
+        this.activeModal = type;
+        if (subTab) this.activeSubTab = subTab;
+        else if (type === 'shop') this.activeSubTab = 'pots';
+        else if (type === 'warehouse') this.activeSubTab = 'crops';
+        this.renderModalContent();
+        document.getElementById('modal-backdrop').classList.remove('hidden');
+    },
+
+    closeModal() {
+        this.activeModal = null;
+        document.getElementById('modal-backdrop').classList.add('hidden');
+    },
+
+    closeModalOnBackdrop(e) {
+        if (e.target.id === 'modal-backdrop') this.closeModal();
+    },
+
+    renderModalContent() {
+        const titleEl = document.getElementById('modal-title');
+        const bodyEl = document.getElementById('modal-body');
+        if (!this.state) return;
+
+        switch (this.activeModal) {
+            case 'shop':
+                titleEl.textContent = '🛒 Cửa Hàng Khu Vườn Trên Mây';
+                bodyEl.innerHTML = this.buildShopHTML();
+                break;
+            case 'warehouse':
+                titleEl.textContent = `🎒 Kho Chứa (${this.state.warehouse_used} / ${this.state.user.warehouse_capacity})`;
+                bodyEl.innerHTML = this.buildWarehouseHTML();
+                break;
+            case 'machines':
+                titleEl.textContent = '⚙️ Xưởng Máy Chế Biến Trên Mây';
+                bodyEl.innerHTML = this.buildMachinesHTML();
+                break;
+            case 'orders':
+                titleEl.textContent = '🎈 Đơn Hàng & Khinh Khí Cầu Hoàng Gia';
+                bodyEl.innerHTML = this.buildOrdersHTML();
+                break;
+            case 'market':
+                titleEl.textContent = '🏪 Chợ Trời / Sạp Hàng Trên Mây';
+                bodyEl.innerHTML = this.buildMarketHTML();
+                break;
+            case 'friends':
+                titleEl.textContent = '👥 Bảng Xếp Hạng & Thăm Vườn Hàng Xóm';
+                bodyEl.innerHTML = this.buildFriendsHTML();
+                break;
+            case 'daily':
+                titleEl.textContent = '🎁 Điểm Danh Hàng Ngày';
+                bodyEl.innerHTML = this.buildDailyHTML();
+                break;
+            case 'quests':
+                titleEl.textContent = '📋 Nhiệm Vụ Hàng Ngày';
+                bodyEl.innerHTML = this.buildQuestsHTML();
+                break;
+            case 'wheel':
+                titleEl.textContent = '🎡 Vòng Quay May Mắn Trên Mây';
+                bodyEl.innerHTML = this.buildWheelHTML();
+                break;
+        }
+    },
+
+    buildShopHTML() {
+        const tab = this.activeSubTab || 'pots';
+        const lvl = this.state.user.level;
+        const cfg = this.state.config;
+        let html = `
+        <div class="sub-tabs">
+            <button class="sub-tab ${tab === 'pots' ? 'active' : ''}" onclick="Game.openModal('shop','pots')">🪴 Chậu Cây</button>
+            <button class="sub-tab ${tab === 'seeds' ? 'active' : ''}" onclick="Game.openModal('shop','seeds')">🌱 Danh Mục Hạt Giống</button>
+            <button class="sub-tab ${tab === 'decor' ? 'active' : ''}" onclick="Game.openModal('shop','decor')">🎀 Trang Trí Mây</button>
+            <button class="sub-tab ${tab === 'special' ? 'active' : ''}" onclick="Game.openModal('shop','special')">✨ Vật Phẩm Hỗ Trợ</button>
+        </div>`;
+
+        if (tab === 'decor') {
+            const data = CloudDecor.load();
+            const floors = this.state.user.floors_unlocked || 2;
+            const targetFl = Math.min(floors - 1, this.decorTargetFloor || 0);
+            const equipped = data.floors[String(targetFl)] || [];
+            html += `
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;background:#fef3c7;padding:8px 12px;border-radius:14px;border:2px solid #f59e0b;">
+                <strong style="font-size:13px;color:#78350f;">☁️ Chọn tầng mây để gắn trang trí:</strong>
+                ${Array.from({ length: floors }, (_, i) => `
+                    <button class="sub-tab ${targetFl === i ? 'active' : ''}" style="font-size:12px;padding:3px 10px;" onclick="Game.decorTargetFloor=${i}; Game.renderModalContent()">Tầng ${i + 1}</button>
+                `).join('')}
+            </div>
+            <div class="cards-grid">` + DECOR_CATALOG.map(d => {
+                const owned = data.owned.includes(d.code);
+                const isOn = equipped.includes(d.code);
+                return `
+                <div class="item-card">
+                    <div class="item-card-top">
+                        <img src="${d.img}" alt="${d.name}" style="width:58px;height:58px;object-fit:contain;" />
+                        <div>
+                            <div class="item-card-title">${d.name}</div>
+                            <div class="item-card-sub">${d.desc}</div>
+                        </div>
+                    </div>
+                    <div class="item-tags">
+                        <span class="tag tag-purple">✨ ${d.buff}</span>
+                        <span class="tag tag-blue">${d.slot.startsWith('hang') ? 'Treo đáy mây' : (d.slot === 'edge' ? 'Mép đám mây' : 'Bay quanh mây')}</span>
+                    </div>
+                    ${owned
+                        ? `<button class="btn-glossy ${isOn ? 'btn-red' : 'btn-green'} btn-sm" onclick="CloudDecor.toggleFloor(${targetFl}, '${d.code}')">${isOn ? `Tháo khỏi Tầng ${targetFl + 1}` : `🎀 Gắn lên Tầng ${targetFl + 1}`}</button>`
+                        : `<button class="btn-glossy btn-amber btn-sm" onclick="CloudDecor.buy('${d.code}')">Mua Trang Trí (🪙 ${d.price})</button>`}
+                </div>`;
+            }).join('') + `</div>`;
+            return html;
+        }
+
+        if (tab === 'pots') {
+            const allPots = this.state.catalog.pots || [];
+            const f = this.potFilter || 'all';
+            const filtered = allPots.filter(p => {
+                if (f === 'all') return true;
+                if (f === 'zodiac') return p.tier === 'zodiac' || p.code.startsWith('zodiac_');
+                if (f === 'festival') return p.tier === 'festival' || p.code.startsWith('fest_');
+                if (f === 'vip') return p.tier === 'vip' || p.tier === 'legendary' || p.code.startsWith('vip_');
+                return !['zodiac', 'festival', 'vip', 'legendary'].includes(p.tier) && !p.code.startsWith('zodiac_') && !p.code.startsWith('fest_') && !p.code.startsWith('vip_');
+            });
+            html += `
+            <div class="sub-tabs" style="margin-bottom:10px;">
+                <button class="sub-tab ${f === 'all' ? 'active' : ''}" style="font-size:12.5px;padding:4px 11px;" onclick="Game.setPotFilter('all')">Tất cả (${allPots.length})</button>
+                <button class="sub-tab ${f === 'classic' ? 'active' : ''}" style="font-size:12.5px;padding:4px 11px;" onclick="Game.setPotFilter('classic')">💎 Cơ Bản & Đá Quý</button>
+                <button class="sub-tab ${f === 'zodiac' ? 'active' : ''}" style="font-size:12.5px;padding:4px 11px;" onclick="Game.setPotFilter('zodiac')">♈ 12 Hoàng Đạo</button>
+                <button class="sub-tab ${f === 'festival' ? 'active' : ''}" style="font-size:12.5px;padding:4px 11px;" onclick="Game.setPotFilter('festival')">🎄 Lễ Hội / Mùa</button>
+                <button class="sub-tab ${f === 'vip' ? 'active' : ''}" style="font-size:12.5px;padding:4px 11px;" onclick="Game.setPotFilter('vip')">👑 VIP / Thần Thoại</button>
+            </div>`;
+            html += `<div class="cards-grid">` + filtered.map(pot => {
+                const locked = lvl < pot.unlock_level;
+                const priceStr = pot.price_diamonds > 0 ? `💎 ${pot.price_diamonds}` : `🪙 ${pot.price_gold}`;
+                const elem = Sprites.getPotElement(pot);
+                return `
+                <div class="item-card">
+                    <div class="item-card-top">
+                        ${Sprites.pot(pot, 0, 58)}
+                        <div>
+                            <div class="item-card-title">${pot.name}</div>
+                            <div class="item-card-sub">${pot.description}</div>
+                        </div>
+                    </div>
+                    <div class="item-tags">
+                        ${elem.label ? `<span class="tag tag-purple">${elem.label}</span>` : ''}
+                        <span class="tag tag-green">⚡ +${pot.speed_bonus}% Tốc độ</span>
+                        <span class="tag tag-blue">⭐ +${pot.exp_bonus}% EXP</span>
+                        <span class="tag tag-amber">🪙 +${pot.gold_bonus}% Vàng</span>
+                        <span class="tag tag-purple">🦋 +${pot.bug_bonus}% Bọ</span>
+                    </div>
+                    <button class="btn-glossy ${locked ? 'btn-gray' : 'btn-amber'} btn-sm" ${locked ? 'disabled' : ''} onclick="Game.buyShopItem('pot','${pot.code}',1)">
+                        ${locked ? `🔒 Mở ở Cấp ${pot.unlock_level}` : `Mua (${priceStr})`}
+                    </button>
+                </div>`;
+            }).join('') + `</div>`;
+        } else if (tab === 'special') {
+            const specials = [
+                { code: 'fertilizer', name: 'Phân Bón Thần Kỳ', desc: `Giảm ngay ${cfg.fertilizer_speedup_percent}% thời gian lớn của cây.`, price: `🪙 ${cfg.fertilizer_price_gold}` },
+                { code: 'upgrade_stone', name: 'Đá Nâng Cấp Chậu', desc: 'Nguyên liệu cường hóa chậu cây lên +1 đến +5.', price: `🪙 ${cfg.upgrade_stone_price_gold}` },
+                { code: 'lucky_charm', name: 'Cỏ 4 Lá May Mắn', desc: 'Tăng thêm +20% tỉ lệ thành công khi cường hóa chậu.', price: `💎 ${cfg.lucky_charm_price_diamonds}` },
+            ];
+            html += `<div class="cards-grid">` + specials.map(sp => `
+                <div class="item-card">
+                    <div class="item-card-top">
+                        ${Sprites.itemIcon('special', sp.code, this.state.catalog, 48)}
+                        <div>
+                            <div class="item-card-title">${sp.name}</div>
+                            <div class="item-card-sub">Đang có: <strong>x${this.getInvQty('special', sp.code)}</strong></div>
+                        </div>
+                    </div>
+                    <p style="font-size:12px;color:#64748b;font-weight:700;">${sp.desc}</p>
+                    <button class="btn-glossy btn-green btn-sm" onclick="Game.buyShopItem('special','${sp.code}',1)">Mua x1 (${sp.price})</button>
+                </div>
+            `).join('') + `</div>`;
+        } else {
+            const allPlants = this.state.catalog.plants || [];
+            const sf = this.seedFilter || 'all';
+            const filtered = allPlants.filter(p => {
+                if (sf === 'all') return true;
+                if (sf === 'legendary') return p.category === 'legendary';
+                if (sf === 'fruit') return p.category === 'fruit' || p.category === 'crop';
+                return p.category === 'flower';
+            });
+            html += `
+            <div class="sub-tabs" style="margin-bottom:10px;">
+                <button class="sub-tab ${sf === 'all' ? 'active' : ''}" style="font-size:12.5px;padding:4px 11px;" onclick="Game.setSeedFilter('all')">Tất cả (${allPlants.length})</button>
+                <button class="sub-tab ${sf === 'legendary' ? 'active' : ''}" style="font-size:12.5px;padding:4px 11px;" onclick="Game.setSeedFilter('legendary')">✨ Cây Phép Thuật</button>
+                <button class="sub-tab ${sf === 'flower' ? 'active' : ''}" style="font-size:12.5px;padding:4px 11px;" onclick="Game.setSeedFilter('flower')">🌸 Hoa Cổ Điển</button>
+                <button class="sub-tab ${sf === 'fruit' ? 'active' : ''}" style="font-size:12.5px;padding:4px 11px;" onclick="Game.setSeedFilter('fruit')">🍎 Trái Cây & Đặc Biệt</button>
+            </div>`;
+            html += `<div class="cards-grid">` + filtered.map(p => {
+                const locked = lvl < p.unlock_level;
+                return `
+                <div class="item-card">
+                    <div class="item-card-top">
+                        ${Sprites.plant(p, 3, 60)}
+                        <div>
+                            <div class="item-card-title">${p.name}</div>
+                            <div class="item-card-sub">${p.description}</div>
+                        </div>
+                    </div>
+                    <div class="item-tags">
+                        ${p.category === 'legendary' ? '<span class="tag tag-purple">✨ Phép Thuật</span>' : ''}
+                        <span class="tag tag-amber">Hạt: 🪙${p.seed_price}</span>
+                        <span class="tag tag-green">Bán: 🪙${p.sell_price} x${p.harvest_yield}</span>
+                        <span class="tag tag-blue">⏱ ${p.grow_time}s</span>
+                        <span class="tag tag-purple">+${p.exp_reward} EXP</span>
+                    </div>
+                    <button class="btn-glossy ${locked ? 'btn-gray' : 'btn-green'} btn-sm" ${locked ? 'disabled' : ''} onclick="Game.selectSeed('${p.code}'); Game.closeModal(); Game.toast('Đã chọn hạt ${p.name}! Hãy bấm vào chậu trống để gieo.')">
+                        ${locked ? `🔒 Cấp ${p.unlock_level}` : '🌱 Chọn Hạt Để Gieo'}
+                    </button>
+                </div>`;
+            }).join('') + `</div>`;
+        }
+        return html;
+    },
+
+    setPotFilter(f) {
+        SoundFX.playClick();
+        this.potFilter = f;
+        this.renderModalContent();
+    },
+
+    setSeedFilter(f) {
+        SoundFX.playClick();
+        this.seedFilter = f;
+        this.renderModalContent();
+    },
+
+    async buyShopItem(itemType, itemCode, qty) {
+        try {
+            const res = await API.post('/api/shop/buy', { item_type: itemType, item_code: itemCode, quantity: qty });
+            SoundFX.playCoin();
+            this.applyState(res.state);
+            this.toast(res.message);
+        } catch (e) {
+            SoundFX.playError();
+            this.toast(e.message, 'error');
+        }
+    },
+
+    buildWarehouseHTML() {
+        const tab = this.activeSubTab || 'crops';
+        const cfg = this.state.config;
+        const inv = this.state.inventory || [];
+        const items = inv.filter(i => {
+            if (tab === 'crops') return i.item_type === 'crop';
+            if (tab === 'products') return i.item_type === 'product';
+            return i.item_type === 'pot' || i.item_type === 'special';
+        });
+
+        let html = `
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+            <div class="sub-tabs" style="margin:0;">
+                <button class="sub-tab ${tab === 'crops' ? 'active' : ''}" onclick="Game.openModal('warehouse','crops')">🌸 Nông Sản</button>
+                <button class="sub-tab ${tab === 'products' ? 'active' : ''}" onclick="Game.openModal('warehouse','products')">🧁 Thành Phẩm</button>
+                <button class="sub-tab ${tab === 'other' ? 'active' : ''}" onclick="Game.openModal('warehouse','other')">🪴 Chậu & Hỗ Trợ</button>
+            </div>
+            <button class="btn-glossy btn-blue btn-sm" onclick="Game.upgradeWarehouse()">⬆️ Mở Rộng Kho (+${cfg.warehouse_upgrade_step} chỗ • 🪙${cfg.warehouse_upgrade_cost})</button>
+        </div>`;
+
+        if (items.length === 0) {
+            html += `<p style="text-align:center;padding:24px;font-weight:800;color:#7c5233;">Chưa có vật phẩm nào trong mục này.</p>`;
+            return html;
+        }
+
+        html += `<div class="cards-grid">` + items.map(it => {
+            const name = this.getItemName(it.item_type, it.item_code);
+            let sellPrice = 0;
+            if (it.item_type === 'crop') sellPrice = this.getPlant(it.item_code)?.sell_price || 10;
+            if (it.item_type === 'product') sellPrice = this.getRecipe(it.item_code)?.sell_price || 50;
+            return `
+            <div class="item-card">
+                <div class="item-card-top">
+                    ${Sprites.itemIcon(it.item_type, it.item_code, this.state.catalog, 46)}
+                    <div>
+                        <div class="item-card-title">${name}</div>
+                        <div class="item-card-sub">Số lượng: <strong>x${it.quantity}</strong></div>
+                    </div>
+                </div>
+                ${sellPrice > 0 ? `
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <button class="btn-glossy btn-amber btn-xs" onclick="Game.sellItem('${it.item_type}','${it.item_code}',1)">Bán 1 (🪙${sellPrice})</button>
+                    <button class="btn-glossy btn-green btn-xs" onclick="Game.sellItem('${it.item_type}','${it.item_code}',${it.quantity})">Bán hết (🪙${sellPrice * it.quantity})</button>
+                    <button class="btn-glossy btn-blue btn-xs" onclick="Game.promptMarketList('${it.item_type}','${it.item_code}',${it.quantity},${sellPrice})">🏪 Bày Chợ</button>
+                </div>` : ''}
+            </div>`;
+        }).join('') + `</div>`;
+        return html;
+    },
+
+    async sellItem(type, code, qty) {
+        try {
+            const res = await API.post('/api/warehouse/sell', { item_type: type, item_code: code, quantity: qty });
+            SoundFX.playCoin();
+            this.applyState(res.state);
+            this.toast(res.message);
+        } catch (e) {
+            SoundFX.playError();
+            this.toast(e.message, 'error');
+        }
+    },
+
+    async upgradeWarehouse() {
+        try {
+            const res = await API.post('/api/warehouse/upgrade', {});
+            SoundFX.playLevelUp();
+            this.applyState(res.state);
+            this.toast(res.message);
+        } catch (e) {
+            SoundFX.playError();
+            this.toast(e.message, 'error');
+        }
+    },
+
+    async promptMarketList(type, code, maxQty, basePrice) {
+        const qtyStr = prompt(`Nhập số lượng muốn bày bán lên Chợ Trời (1 - ${maxQty}):`, String(Math.min(maxQty, 2)));
+        if (!qtyStr) return;
+        const qty = Math.max(1, Math.min(maxQty, parseInt(qtyStr, 10) || 1));
+        const priceStr = prompt(`Nhập tổng giá Vàng muốn bán (gợi ý ${Math.round(basePrice * qty * 1.2)}):`, String(Math.round(basePrice * qty * 1.2)));
+        if (!priceStr) return;
+        const totalPrice = Math.max(10, parseInt(priceStr, 10) || basePrice * qty);
+        try {
+            const res = await API.post('/api/market/list', { item_type: type, item_code: code, quantity: qty, total_price: totalPrice });
+            SoundFX.playCoin();
+            this.applyState(res.state);
+            this.toast(res.message);
+        } catch (e) {
+            SoundFX.playError();
+            this.toast(e.message, 'error');
+        }
+    },
+
+    buildMachinesHTML() {
+        const now = this.nowSec();
+        const lvl = this.state.user.level;
+        const ownedMap = {};
+        for (const um of this.state.user_machines || []) ownedMap[um.machine_code] = um;
+
+        return this.state.catalog.machines.map(m => {
+            const um = ownedMap[m.code];
+            const recipes = this.state.catalog.recipes.filter(r => r.machine_code === m.code);
+            if (!um) {
+                const locked = lvl < m.unlock_level;
+                return `
+                <div class="order-card">
+                    <div class="order-head">
+                        <div class="order-npc">
+                            ${Sprites.machine(m, false, 64)}
+                            <div>
+                                <div class="item-card-title">${m.name}</div>
+                                <div class="item-card-sub">${m.description}</div>
+                            </div>
+                        </div>
+                        <button class="btn-glossy ${locked ? 'btn-gray' : 'btn-amber'} btn-sm" ${locked ? 'disabled' : ''} onclick="Game.buildMachine('${m.code}')">
+                            ${locked ? `🔒 Cấp ${m.unlock_level}` : `🔨 Xây Máy (🪙${m.build_cost})`}
+                        </button>
+                    </div>
+                </div>`;
+            }
+
+            let statusHtml = '';
+            if (um.crafting_recipe) {
+                const rec = this.getRecipe(um.crafting_recipe);
+                const rem = Math.max(0, (um.craft_started_at || 0) + (um.craft_duration || 0) - now);
+                if (rem <= 0) {
+                    statusHtml = `
+                    <div style="display:flex;align-items:center;gap:10px;background:#dcfce7;padding:10px;border-radius:12px;">
+                        <strong>✨ Hoàn tất: ${rec?.name || um.crafting_recipe}!</strong>
+                        <button class="btn-glossy btn-green btn-sm" onclick="Game.collectMachine('${m.code}')">🎁 Nhận Thành Phẩm</button>
+                    </div>`;
+                } else {
+                    statusHtml = `
+                    <div style="display:flex;align-items:center;justify-content:space-between;background:#fef3c7;padding:10px;border-radius:12px;">
+                        <span>⏳ Đang chế biến <strong>${rec?.name}</strong> — còn <strong>${this.fmtTime(rem)}</strong></span>
+                        <button class="btn-glossy btn-purple btn-xs" onclick="Game.instantMachine('${m.code}')">💎 Xong Ngay (1💎)</button>
+                    </div>`;
+                }
+            } else {
+                statusHtml = `<div class="cards-grid">` + recipes.map(r => {
+                    const ings = Object.entries(r.ingredients);
+                    const canCraft = ings.every(([pc, q]) => this.getInvQty('crop', pc) >= q);
+                    return `
+                    <div class="item-card">
+                        <div class="item-card-top">
+                            ${Sprites.itemIcon('product', r.code, this.state.catalog, 42)}
+                            <div>
+                                <div class="item-card-title">${r.name}</div>
+                                <div class="item-card-sub">⏱ ${r.craft_time}s • Bán 🪙${r.sell_price} • +${r.exp_reward} EXP</div>
+                            </div>
+                        </div>
+                        <div class="item-tags">
+                            ${ings.map(([pc, q]) => {
+                                const have = this.getInvQty('crop', pc);
+                                return `<span class="tag ${have >= q ? 'tag-green' : ''}">${this.getItemName('crop', pc)}: ${have}/${q}</span>`;
+                            }).join('')}
+                        </div>
+                        <button class="btn-glossy ${canCraft ? 'btn-green' : 'btn-gray'} btn-xs" ${canCraft ? '' : 'disabled'} onclick="Game.craftRecipe('${r.code}')">
+                            🔥 Chế Biến
+                        </button>
+                    </div>`;
+                }).join('') + `</div>`;
+            }
+
+            return `
+            <div class="order-card">
+                <div class="order-head">
+                    <div class="order-npc">
+                        ${Sprites.machine(m, !!um.crafting_recipe, 64)}
+                        <div>
+                            <div class="item-card-title">${m.name}</div>
+                            <div class="item-card-sub">${m.description}</div>
+                        </div>
+                    </div>
+                </div>
+                ${statusHtml}
+            </div>`;
+        }).join('');
+    },
+
+    async buildMachine(code) {
+        try {
+            const res = await API.post('/api/machines/build', { machine_code: code });
+            SoundFX.playLevelUp();
+            this.applyState(res.state);
+            this.toast(res.message);
+        } catch (e) { SoundFX.playError(); this.toast(e.message, 'error'); }
+    },
+    async craftRecipe(code) {
+        try {
+            const res = await API.post('/api/machines/craft', { recipe_code: code });
+            SoundFX.playPlant();
+            this.applyState(res.state);
+            this.toast(res.message);
+        } catch (e) { SoundFX.playError(); this.toast(e.message, 'error'); }
+    },
+    async collectMachine(code) {
+        try {
+            const res = await API.post('/api/machines/collect', { machine_code: code });
+            SoundFX.playHarvest();
+            this.applyState(res.state);
+            this.toast(res.message);
+        } catch (e) { SoundFX.playError(); this.toast(e.message, 'error'); }
+    },
+    async instantMachine(code) {
+        try {
+            const res = await API.post('/api/machines/instant', { machine_code: code });
+            SoundFX.playCoin();
+            this.applyState(res.state);
+            this.toast(res.message);
+        } catch (e) { SoundFX.playError(); this.toast(e.message, 'error'); }
+    },
+
+    buildOrdersHTML() {
+        const orders = this.state.orders || [];
+        if (orders.length === 0) return '<p>Đang tải đơn hàng mới...</p>';
+        return orders.map(o => {
+            const canDeliver = o.items.every(it => this.getInvQty(it.type, it.code) >= it.qty);
+            return `
+            <div class="order-card ${o.is_airship ? 'airship' : ''}">
+                <div class="order-head">
+                    <div class="order-npc">
+                        ${Sprites.npcAvatar(o.npc_avatar, 50)}
+                        <div>
+                            <div class="item-card-title">${o.is_airship ? '🎈 ' : ''}${o.npc_name}</div>
+                            <div class="item-card-sub">
+                                Phần thưởng: <strong>🪙 ${o.reward_gold}</strong> • <strong>⭐ +${o.reward_exp} EXP</strong>
+                                ${o.reward_diamonds > 0 ? ` • <strong>💎 +${o.reward_diamonds}</strong>` : ''}
+                                ${o.is_airship ? ' • <strong>🔷 +2 Đá Nâng Cấp</strong>' : ''}
+                            </div>
+                        </div>
+                    </div>
+                    <div style="display:flex;gap:6px;">
+                        ${!o.is_airship ? `<button class="btn-cloud btn-xs" onclick="Game.refreshOrder(${o.id})">🔄 Đổi Đơn</button>` : ''}
+                        <button class="btn-glossy ${canDeliver ? 'btn-green' : 'btn-gray'} btn-sm" ${canDeliver ? '' : 'disabled'} onclick="Game.deliverOrder(${o.id})">
+                            📦 Giao Hàng
+                        </button>
+                    </div>
+                </div>
+                <div class="order-reqs">
+                    ${o.items.map(it => {
+                        const have = this.getInvQty(it.type, it.code);
+                        const ok = have >= it.qty;
+                        return `<div class="req-pill ${ok ? 'enough' : 'missing'}">
+                            ${Sprites.itemIcon(it.type, it.code, this.state.catalog, 24)}
+                            <span>${this.getItemName(it.type, it.code)}: ${have}/${it.qty}</span>
+                        </div>`;
+                    }).join('')}
+                </div>
+            </div>`;
+        }).join('');
+    },
+
+    async deliverOrder(id) {
+        try {
+            const res = await API.post('/api/orders/deliver', { order_id: id });
+            SoundFX.playFanfare();
+            this.applyState(res.state);
+            this.toast(res.message);
+            // Airship takeoff animation + golden coin rain to Top HUD!
+            const airBtn = document.getElementById('sky-airship-btn');
+            if (airBtn) {
+                airBtn.classList.remove('airship-takeoff');
+                void airBtn.offsetWidth;
+                airBtn.classList.add('airship-takeoff');
+                setTimeout(() => airBtn.classList.remove('airship-takeoff'), 2300);
+            }
+            for (let i = 0; i < 5; i++) {
+                setTimeout(() => {
+                    this.spawnFlyToHUD(0, 'assets/ui/icon_gold.png?v=202612251347', 'hud-gold-pill');
+                    if (i % 2 === 0) this.spawnFlyToHUD(0, 'assets/ui/icon_exp.png?v=202612251347', 'hud-exp-pill');
+                }, i * 95);
+            }
+        } catch (e) { SoundFX.playError(); this.toast(e.message, 'error'); }
+    },
+    async refreshOrder(id) {
+        try {
+            const res = await API.post('/api/orders/refresh', { order_id: id });
+            SoundFX.playClick();
+            this.applyState(res.state);
+            this.toast(res.message, 'info');
+        } catch (e) { SoundFX.playError(); this.toast(e.message, 'error'); }
+    },
+
+    buildMarketHTML() {
+        const list = this.state.market_listings || [];
+        const myId = this.state.user.id;
+        let html = `<p style="font-size:13px;font-weight:700;color:#6b3b1f;margin-bottom:12px;">Mua bán nông sản & thành phẩm giữa các tài khoản trên máy local! Để đăng bán, vào <strong>Kho Chứa → Bày Chợ</strong>.</p>`;
+        if (list.length === 0) {
+            return html + `<p style="text-align:center;padding:24px;font-weight:800;">Chợ Trời hiện chưa có sạp hàng nào. Hãy là người đầu tiên bày bán!</p>`;
+        }
+        html += `<div class="cards-grid">` + list.map(m => {
+            const isMine = m.seller_id === myId;
+            return `
+            <div class="item-card">
+                <div class="item-card-top">
+                    ${Sprites.itemIcon(m.item_type, m.item_code, this.state.catalog, 44)}
+                    <div>
+                        <div class="item-card-title">${this.getItemName(m.item_type, m.item_code)} x${m.quantity}</div>
+                        <div class="item-card-sub">Người bán: <strong>${m.seller_name}</strong></div>
+                    </div>
+                </div>
+                ${isMine
+                    ? `<button class="btn-glossy btn-red btn-xs" onclick="Game.cancelMarket(${m.id})">Thu Hồi (🪙${m.total_price})</button>`
+                    : `<button class="btn-glossy btn-green btn-sm" onclick="Game.buyMarket(${m.id})">Mua Ngay (🪙${m.total_price})</button>`}
+            </div>`;
+        }).join('') + `</div>`;
+        return html;
+    },
+
+    async buyMarket(id) {
+        try {
+            const res = await API.post('/api/market/buy', { listing_id: id });
+            SoundFX.playCoin();
+            this.applyState(res.state);
+            this.toast(res.message);
+        } catch (e) { SoundFX.playError(); this.toast(e.message, 'error'); }
+    },
+    async cancelMarket(id) {
+        try {
+            const res = await API.post('/api/market/cancel', { listing_id: id });
+            SoundFX.playClick();
+            this.applyState(res.state);
+            this.toast(res.message);
+        } catch (e) { SoundFX.playError(); this.toast(e.message, 'error'); }
+    },
+
+    buildFriendsHTML() {
+        const lb = this.state.leaderboard || [];
+        const myId = this.state.user.id;
+        const helped = new Set(this.state.helped_today || []);
+        return lb.map((p, idx) => `
+            <div class="order-card" style="padding:10px 14px;">
+                <div class="order-head">
+                    <div class="order-npc">
+                        <div class="level-badge" style="width:36px;height:36px;font-size:16px;">#${idx + 1}</div>
+                        <div>
+                            <div class="item-card-title">${p.display_name} ${p.id === myId ? '(Bạn)' : ''}</div>
+                            <div class="item-card-sub">Cấp ${p.level} • ☁️ ${p.floors_unlocked} tầng mây • 🪙 ${p.gold.toLocaleString('vi-VN')} • ⭐ ${p.reputation}</div>
+                        </div>
+                    </div>
+                    ${p.id !== myId ? `
+                        <button class="btn-glossy ${helped.has(p.id) ? 'btn-gray' : 'btn-blue'} btn-sm" onclick="Game.visitFriend(${p.id})">
+                            🏡 Thăm Vườn ${helped.has(p.id) ? '(Đã giúp)' : ''}
+                        </button>
+                    ` : ''}
+                </div>
+            </div>
+        `).join('');
+    },
+
+    async visitFriend(userId) {
+        try {
+            const data = await API.get(`/api/friends/garden?user_id=${userId}`);
+            this.visitingFriend = data;
+            this.closeModal();
+            document.getElementById('visit-owner-name').textContent = data.owner.display_name;
+            document.getElementById('visit-owner-level').textContent = data.owner.level;
+            document.getElementById('btn-help-friend').disabled = !data.can_help;
+            document.getElementById('btn-help-friend').textContent = data.can_help
+                ? '💧 Tưới Giúp (+80🪙 & +25 EXP)'
+                : '✅ Hôm nay đã tưới giúp rồi';
+            document.getElementById('visit-banner').classList.remove('hidden');
+            this.renderGarden();
+        } catch (e) {
+            this.toast(e.message, 'error');
+        }
+    },
+
+    async helpVisitedFriend() {
+        if (!this.visitingFriend) return;
+        try {
+            const res = await API.post('/api/friends/help', { target_user_id: this.visitingFriend.owner.id });
+            SoundFX.playWater();
+            this.visitingFriend.can_help = false;
+            document.getElementById('btn-help-friend').disabled = true;
+            document.getElementById('btn-help-friend').textContent = '✅ Hôm nay đã tưới giúp rồi';
+            this.applyState(res.state);
+            this.toast(res.message);
+        } catch (e) {
+            SoundFX.playError();
+            this.toast(e.message, 'error');
+        }
+    },
+
+    leaveFriendGarden() {
+        this.visitingFriend = null;
+        document.getElementById('visit-banner').classList.add('hidden');
+        this.renderGarden();
+    },
+
+    buildDailyHTML() {
+        const u = this.state.user;
+        const cfg = this.state.config;
+        const nextGold = Number(cfg.daily_gold_reward || 350) + Math.min(u.daily_streak + 1, 7) * 50;
+        return `
+        <div style="text-align:center;padding:12px;">
+            <div style="font-size:48px;margin-bottom:8px;">🎁🌤️</div>
+            <h3 style="font-family:var(--font-display);font-size:22px;color:#5c2e14;">Chuỗi Điểm Danh: ${u.daily_streak} Ngày</h3>
+            <p style="font-weight:700;color:#7c5233;margin:8px 0 18px;">
+                Quà hôm nay: <strong>🪙 +${nextGold} Vàng</strong>, <strong>💎 +${cfg.daily_diamond_reward} Kim Cương</strong> & <strong>🧪 +2 Phân Bón Thần Kỳ</strong>!
+            </p>
+            <button class="btn-glossy ${u.daily_available ? 'btn-green' : 'btn-gray'}" ${u.daily_available ? '' : 'disabled'} onclick="Game.claimDaily()">
+                ${u.daily_available ? '✨ Nhận Quà Điểm Danh Hôm Nay' : '✅ Đã Điểm Danh Hôm Nay'}
+            </button>
+        </div>`;
+    },
+
+    async claimDaily() {
+        try {
+            const res = await API.post('/api/daily/claim', {});
+            SoundFX.playLevelUp();
+            this.applyState(res.state);
+            this.toast(res.message);
+        } catch (e) { SoundFX.playError(); this.toast(e.message, 'error'); }
+    },
+
+    buildQuestsHTML() {
+        return (this.state.daily_quests || []).map(q => {
+            const done = q.progress >= q.target;
+            return `
+            <div class="order-card" style="padding:12px 14px;">
+                <div class="order-head">
+                    <div>
+                        <div class="item-card-title">${q.title}</div>
+                        <div class="item-card-sub">Tiến độ: <strong>${q.progress} / ${q.target}</strong> • Thưởng: 🪙${q.reward_gold} & 💎${q.reward_diamonds}</div>
+                    </div>
+                    <button class="btn-glossy ${q.claimed ? 'btn-gray' : (done ? 'btn-green' : 'btn-gray')} btn-sm"
+                            ${(!done || q.claimed) ? 'disabled' : ''} onclick="Game.claimQuest(${q.id})">
+                        ${q.claimed ? '✅ Đã Nhận' : (done ? '🎁 Nhận Thưởng' : 'Đang Làm')}
+                    </button>
+                </div>
+            </div>`;
+        }).join('');
+    },
+
+    async claimQuest(id) {
+        try {
+            const res = await API.post('/api/quests/claim', { quest_id: id });
+            SoundFX.playCoin();
+            this.applyState(res.state);
+            this.toast(res.message);
+        } catch (e) { SoundFX.playError(); this.toast(e.message, 'error'); }
+    },
+
+    buildWheelHTML() {
+        const cost = this.state.config.wheel_spin_cost_gold || 200;
+        const labels = ['🪙 150 Vàng', '🪙 450 Vàng', '🪙 900 Vàng Lớn', '💎 4 Kim Cương', '💎 10 Kim Cương', '🧪 3 Phân Bón', '🔷 2 Đá Nâng Cấp', '🪴 Chậu Mây Xanh'];
+        return `
+        <div class="wheel-wrap">
+            <div class="wheel-stage">
+                <div class="wheel-pointer">🔻</div>
+                <div id="wheel-disc" class="wheel-disc" style="transform:rotate(${this.wheelAngle}deg)"></div>
+            </div>
+            <button id="btn-spin-wheel" class="btn-glossy btn-amber" onclick="Game.spinWheel()">
+                🎡 Quay Ngay (🪙 ${cost} Vàng)
+            </button>
+            <div class="wheel-legend">
+                ${labels.map((l, i) => `<div>• Ô ${i + 1}: ${l}</div>`).join('')}
+            </div>
+        </div>`;
+    },
+
+    async spinWheel() {
+        if (this.spinning) return;
+        this.spinning = true;
+        try {
+            const res = await API.post('/api/wheel/spin', {});
+            SoundFX.playClick();
+            const segAngle = 360 / 8;
+            const targetOffset = 360 - (res.prize_index * segAngle + segAngle / 2);
+            this.wheelAngle += 1440 + ((targetOffset - (this.wheelAngle % 360) + 360) % 360);
+            const disc = document.getElementById('wheel-disc');
+            if (disc) disc.style.transform = `rotate(${this.wheelAngle}deg)`;
+            setTimeout(() => {
+                SoundFX.playLevelUp();
+                this.applyState(res.state);
+                this.toast(res.message);
+                this.spinning = false;
+            }, 3300);
+        } catch (e) {
+            SoundFX.playError();
+            this.toast(e.message, 'error');
+            this.spinning = false;
+        }
+    }
+};
+
+window.addEventListener('DOMContentLoaded', () => Game.init());
