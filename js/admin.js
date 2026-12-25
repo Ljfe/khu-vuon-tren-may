@@ -20,11 +20,88 @@ const AdminUI = {
 
     async reload() {
         try {
-            this.data = await API.get('/api/admin/overview');
+            const [overview, cloudGardens, cloudAccounts] = await Promise.all([
+                API.get('/api/admin/overview'),
+                (window.CloudSync && CloudSync.ready) ? CloudSync.listAllGardens(true).catch(() => []) : Promise.resolve([]),
+                (window.CloudSync && CloudSync.ready) ? CloudSync.listAllAccounts().catch(() => ({})) : Promise.resolve({}),
+            ]);
+            this.data = overview;
+            this.cloudGardens = cloudGardens || [];
+            this.cloudAccounts = cloudAccounts || {};
+            if (typeof Game !== 'undefined' && this.cloudGardens.length > 0) {
+                Game.cloudFriends = this.cloudGardens;
+            }
+            this.unifiedUsers = this._buildUnifiedUsers();
             this.renderTab();
         } catch (e) {
             Game.toast(e.message, 'error');
         }
+    },
+
+    _buildUnifiedUsers() {
+        const localUsers = this.data?.users || [];
+        const accountsByGid = {};
+        for (const [uname, acc] of Object.entries(this.cloudAccounts || {})) {
+            if (acc && acc.gardenId) {
+                accountsByGid[String(acc.gardenId).toUpperCase()] = { username: uname, ...acc };
+            }
+        }
+        const localByUsername = {};
+        for (const lu of localUsers) {
+            localByUsername[String(lu.username || '').toLowerCase()] = lu;
+        }
+
+        const list = [];
+        const matchedLocalIds = new Set();
+
+        // 1. All Firebase Cloud gardens (100% synced with Friends List & Leaderboard!)
+        for (const g of (this.cloudGardens || [])) {
+            const gid = String(g.gardenId || '').toUpperCase();
+            const acc = accountsByGid[gid];
+            const uname = String(acc?.username || g.username || '').toLowerCase();
+            const localMatch = uname ? localByUsername[uname] : null;
+            if (localMatch) matchedLocalIds.add(localMatch.id);
+            const role = (uname === 'admin' || acc?.role === 'admin' || g.role === 'admin' || localMatch?.role === 'admin') ? 'admin' : 'player';
+            list.push({
+                rowKey: `cloud_${gid}`,
+                gardenId: gid,
+                localId: localMatch?.id || null,
+                username: uname || '(Chơi nhanh)',
+                rawUsername: uname,
+                display_name: g.displayName || localMatch?.display_name || 'Nhà Vườn',
+                role,
+                level: g.level || localMatch?.level || 1,
+                gold: g.gold ?? localMatch?.gold ?? 0,
+                diamonds: g.diamonds ?? localMatch?.diamonds ?? 0,
+                floors_unlocked: g.floors_unlocked || localMatch?.floors_unlocked || 2,
+                is_banned: !!(g.is_banned || localMatch?.is_banned),
+                source: 'cloud',
+            });
+        }
+
+        // 2. Any local-only accounts not yet pushed to Firebase
+        for (const lu of localUsers) {
+            if (matchedLocalIds.has(lu.id)) continue;
+            list.push({
+                rowKey: `local_${lu.id}`,
+                gardenId: '',
+                localId: lu.id,
+                username: lu.username,
+                rawUsername: String(lu.username || '').toLowerCase(),
+                display_name: lu.display_name,
+                role: lu.role === 'admin' ? 'admin' : 'player',
+                level: lu.level || 1,
+                gold: lu.gold ?? 0,
+                diamonds: lu.diamonds ?? 0,
+                floors_unlocked: lu.floors_unlocked || 2,
+                is_banned: !!lu.is_banned,
+                source: 'local',
+            });
+        }
+
+        // Sort: admin first, then highest level
+        list.sort((a, b) => (b.role === 'admin' ? 1 : 0) - (a.role === 'admin' ? 1 : 0) || (b.level || 1) - (a.level || 1));
+        return list;
     },
 
     switchTab(tab) {
@@ -368,8 +445,11 @@ const AdminUI = {
         } catch (err) { Game.toast(err.message, 'error'); }
     },
 
-    // ---- 5. USERS ----
+    // ---- 5. USERS (100% Synced with Firebase Friends & Leaderboard!) ----
     renderUsersTab() {
+        const users = this.unifiedUsers || this._buildUnifiedUsers();
+        const isRootAdmin = (Game.state?.user?.role === 'admin');
+        const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;');
         return `
         <div class="admin-section">
             <h3>🎁 Tặng Vật Phẩm Cho Người Chơi</h3>
@@ -377,7 +457,7 @@ const AdminUI = {
                 <div class="admin-form-grid">
                     <label><span>Người chơi</span>
                         <select name="user_id">
-                            ${this.data.users.map(u => `<option value="${u.id}">#${u.id} ${u.username} (${u.display_name})</option>`).join('')}
+                            ${(this.data.users || []).map(u => `<option value="${u.id}">#${u.id} ${esc(u.username)} (${esc(u.display_name)})</option>`).join('')}
                         </select>
                     </label>
                     <label><span>Loại vật phẩm</span>
@@ -398,18 +478,26 @@ const AdminUI = {
         </div>
 
         <div class="admin-section">
-            <h3>👥 Danh Sách Tài Khoản (${this.data.users.length})</h3>
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+                <h3 style="margin:0;">👥 Danh Sách Tài Khoản & Bạn Bè (${users.length})</h3>
+                <button class="btn-glossy btn-blue btn-xs" onclick="AdminUI.reload()">🔄 Đồng Bộ Ngay</button>
+            </div>
+            <p style="font-size:12px;color:#64748b;margin:0 0 10px;">
+                ☁️ Danh sách này đồng bộ trực tiếp với <strong>Danh Sách Bạn Bè</strong> & <strong>Bảng Xếp Hạng</strong> trên Firebase. Khi Admin sửa hoặc xóa tài khoản Player, danh sách Bạn Bè sẽ cập nhật ngay lập tức.
+            </p>
             <div class="admin-table-wrap">
                 <table class="admin-table">
-                    <thead><tr><th>ID</th><th>Tài Khoản</th><th>Tên</th><th>Quyền</th><th>Cấp</th><th>Vàng</th><th>Kim Cương</th><th>Tầng Mây</th><th>Khóa</th><th>Lưu</th></tr></thead>
+                    <thead><tr><th>Mã Vườn</th><th>Tài Khoản</th><th>Tên Nhà Vườn</th><th>Quyền</th><th>Cấp</th><th>Vàng</th><th>Kim Cương</th><th>Tầng Mây</th><th>Khóa</th><th>Thao Tác</th></tr></thead>
                     <tbody>
-                        ${this.data.users.map(u => `
-                        <tr id="user-row-${u.id}">
-                            <td>#${u.id}</td>
-                            <td><code>${u.username}</code></td>
-                            <td><input type="text" data-f="display_name" value="${u.display_name}" style="width:120px;" /></td>
+                        ${users.map(u => {
+                            const isProtectedAdmin = (u.rawUsername === 'admin' || u.role === 'admin');
+                            return `
+                        <tr id="user-row-${u.rowKey}" data-gid="${esc(u.gardenId)}" data-local-id="${u.localId || ''}" data-raw-username="${esc(u.rawUsername)}">
+                            <td><code>${u.gardenId ? '#' + esc(u.gardenId) : '#' + u.localId}</code></td>
+                            <td><code>${esc(u.username)}</code></td>
+                            <td><input type="text" data-f="display_name" value="${esc(u.display_name)}" style="width:120px;" /></td>
                             <td>
-                                <select data-f="role">
+                                <select data-f="role" ${u.rawUsername === 'admin' ? 'disabled' : ''}>
                                     <option value="player" ${u.role === 'player' ? 'selected' : ''}>Player</option>
                                     <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin</option>
                                 </select>
@@ -418,29 +506,75 @@ const AdminUI = {
                             <td><input type="number" data-f="gold" value="${u.gold}" min="0" /></td>
                             <td><input type="number" data-f="diamonds" value="${u.diamonds}" min="0" /></td>
                             <td><input type="number" data-f="floors_unlocked" value="${u.floors_unlocked}" min="1" max="8" /></td>
-                            <td><input type="checkbox" data-f="is_banned" ${u.is_banned ? 'checked' : ''} style="width:20px;" /></td>
-                            <td><button class="btn-glossy btn-green btn-xs" onclick="AdminUI.saveUser(${u.id})">Lưu</button></td>
-                        </tr>`).join('')}
+                            <td><input type="checkbox" data-f="is_banned" ${u.is_banned ? 'checked' : ''} ${u.rawUsername === 'admin' ? 'disabled' : ''} style="width:20px;" /></td>
+                            <td style="white-space:nowrap;">
+                                <button class="btn-glossy btn-green btn-xs" onclick="AdminUI.saveUser('${u.rowKey}')">💾 Lưu</button>
+                                ${isRootAdmin && !isProtectedAdmin ? `
+                                    <button class="btn-glossy btn-red btn-xs" onclick="AdminUI.deleteUser('${esc(u.gardenId)}','${esc(u.rawUsername)}','${u.localId || ''}','${esc(u.display_name)}')">🗑️ Xóa</button>
+                                ` : `<span style="font-size:11px;color:#7c3aed;font-weight:800;margin-left:4px;">👑 Gốc</span>`}
+                            </td>
+                        </tr>`;
+                        }).join('')}
                     </tbody>
                 </table>
             </div>
         </div>`;
     },
 
-    async saveUser(userId) {
-        const row = document.getElementById(`user-row-${userId}`);
+    async saveUser(rowKey) {
+        const row = document.getElementById(`user-row-${rowKey}`);
         if (!row) return;
-        const payload = { user_id: userId };
+        const gid = row.dataset.gid || '';
+        const localId = Number(row.dataset.localId || 0);
+        const rawUsername = row.dataset.rawUsername || '';
+        const payload = { user_id: localId };
         row.querySelectorAll('[data-f]').forEach(inp => {
             const k = inp.dataset.f;
             payload[k] = inp.type === 'checkbox' ? inp.checked : (inp.type === 'number' ? Number(inp.value) : inp.value);
         });
         try {
-            const res = await API.post('/api/admin/users/update', payload);
+            if (localId) {
+                await API.post('/api/admin/users/update', payload);
+            }
+            if (gid && window.CloudSync && CloudSync.ready) {
+                await CloudSync.adminUpdateGarden(gid, payload, rawUsername);
+            }
             SoundFX.playCoin();
-            Game.toast(res.message);
+            Game.toast(`✅ Đã cập nhật & đồng bộ tài khoản ${payload.display_name || rawUsername}!`);
             await this.reload();
         } catch (err) { Game.toast(err.message, 'error'); }
+    },
+
+    async deleteUser(gardenId, rawUsername, localId, displayName) {
+        if (Game.state?.user?.role !== 'admin') {
+            Game.toast('Chỉ tài khoản Admin mới có quyền xóa tài khoản người chơi!', 'error');
+            return;
+        }
+        if (String(rawUsername).toLowerCase() === 'admin') {
+            Game.toast('Không thể xóa tài khoản Admin gốc!', 'error');
+            return;
+        }
+        const label = `${displayName || rawUsername || gardenId}${gardenId ? ` (#${gardenId})` : ''}`;
+        if (!confirm(`⚠️ Bạn có chắc muốn XÓA VĨNH VIỄN tài khoản người chơi "${label}" khỏi hệ thống & danh sách Bạn Bè không?`)) {
+            return;
+        }
+        try {
+            if (window.CloudSync && CloudSync.ready && (gardenId || rawUsername)) {
+                await CloudSync.adminDeletePlayer(gardenId, rawUsername);
+            }
+            if (localId || rawUsername) {
+                await API.post('/api/admin/users/delete', {
+                    user_id: Number(localId || 0),
+                    username: rawUsername || ''
+                });
+            }
+            SoundFX.playClick();
+            Game.toast(`🗑️ Đã xóa vĩnh viễn tài khoản ${label} và đồng bộ danh sách Bạn Bè!`);
+            await this.reload();
+        } catch (err) {
+            SoundFX.playError();
+            Game.toast(err.message, 'error');
+        }
     },
 
     async grantItem(e) {

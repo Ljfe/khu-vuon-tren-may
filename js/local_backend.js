@@ -823,6 +823,25 @@ const LocalBackend = {
                 this.saveDB(db);
                 return { ok: true, message: 'Đã tặng vật phẩm thành công!' };
             }
+            if (method === 'POST' && path === '/api/admin/users/delete') {
+                const targetId = Number(body.user_id || 0);
+                const targetUsername = String(body.username || '').trim().toLowerCase();
+                const tu = db.users.find(x => (targetId && x.id === targetId) || (targetUsername && x.username.toLowerCase() === targetUsername));
+                if (tu) {
+                    if (tu.username === 'admin' || tu.role === 'admin') {
+                        fail('Không thể xóa tài khoản Admin!');
+                    }
+                    db.users = db.users.filter(x => x.id !== tu.id);
+                    db.garden_slots = db.garden_slots.filter(x => x.user_id !== tu.id);
+                    db.inventory = db.inventory.filter(x => x.user_id !== tu.id);
+                    db.machines = db.machines.filter(x => x.user_id !== tu.id);
+                    db.orders = db.orders.filter(x => x.user_id !== tu.id);
+                    db.market = db.market.filter(x => x.seller_id !== tu.id);
+                    db.quests = db.quests.filter(x => x.user_id !== tu.id);
+                    this.saveDB(db);
+                }
+                return { ok: true, message: `Đã xóa tài khoản ${targetUsername || tu?.username || ''}!` };
+            }
         }
 
         fail('Không tìm thấy API');
