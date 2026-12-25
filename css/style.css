@@ -49,7 +49,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 .auth-screen {
     position: fixed;
     inset: 0;
-    background: url('../assets/login_banner.jpg?v=202612252112') center/cover no-repeat;
+    background: url('../assets/login_banner.jpg?v=202612252124') center/cover no-repeat;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -324,7 +324,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     inset: 0;
     width: 100vw;
     height: 100vh;
-    background: url('../assets/sky_bg.png?v=202612252112') center/cover no-repeat;
+    background: url('../assets/sky_bg.png?v=202612252124') center/cover no-repeat;
     z-index: 0;
     overflow: hidden;
 }
@@ -351,7 +351,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     pointer-events: none;
     user-select: none;
     animation: cloudDrift 68s linear infinite;
-    filter: blur(0.6px);
+    opacity: 0.72;
     will-change: transform;
 }
 .parallax-cloud.pc1 { width: 320px; top: 9%; left: -340px; opacity: 0.72; animation-duration: 74s; animation-delay: -10s; }
@@ -622,9 +622,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     left: 50%;
     transform: translateX(-50%);
     z-index: 26;
-    background: linear-gradient(180deg, rgba(146, 78, 24, 0.72) 0%, rgba(92, 46, 14, 0.78) 100%);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    background: linear-gradient(180deg, rgba(146, 78, 24, 0.82) 0%, rgba(92, 46, 14, 0.88) 100%);
     border: 2px solid rgba(253, 224, 152, 0.85);
     border-radius: 22px;
     color: #fffbeb;
@@ -681,7 +679,6 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     animation: airshipBob 4.2s ease-in-out infinite;
     filter: drop-shadow(0 12px 18px rgba(10, 45, 95, 0.3));
     transition: transform 0.2s;
-    will-change: transform;
 }
 .sky-airship-btn:hover { filter: drop-shadow(0 14px 22px rgba(255, 220, 100, 0.65)); }
 .airship-tag {
@@ -1721,8 +1718,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     position: fixed;
     inset: 0;
     z-index: 60;
-    background: rgba(10, 32, 68, 0.58);
-    backdrop-filter: blur(4px);
+    background: rgba(10, 24, 48, 0.65);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -2021,8 +2017,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     position: fixed;
     inset: 0;
     z-index: 80;
-    background: rgba(15, 23, 42, 0.82);
-    backdrop-filter: blur(6px);
+    background: rgba(15, 23, 42, 0.86);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -2185,6 +2180,52 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     0% { opacity: 0; transform: translate(-50%, 8px) scale(0.75); }
     20% { opacity: 1; transform: translate(-50%, -14px) scale(1.12); }
     100% { opacity: 0; transform: translate(-50%, -68px) scale(0.95); }
+}
+
+/* ================= MOBILE BATTERY & THERMAL OPTIMIZATION (.game-paused & .battery-saver) ================= */
+body.game-paused .garden-viewport *,
+body.game-paused .sky-backdrop *,
+body.game-paused .sky-airship-btn {
+    animation-play-state: paused !important;
+}
+body.battery-saver .pc3,
+body.battery-saver .pc4,
+body.battery-saver .ambient-sparkles {
+    display: none !important;
+}
+body.battery-saver .plant-stage-wrap {
+    animation: none !important;
+}
+body.battery-saver .pot-vfx-overlay {
+    opacity: 0.55;
+}
+body.battery-saver .sprite-pot-img,
+body.battery-saver .sprite-plant-img,
+body.battery-saver .cloud-island-img,
+body.battery-saver .gold-icon,
+body.battery-saver .ui-inline-icon,
+body.battery-saver .bug-sprite-img,
+body.battery-saver .pot-fx-wrap,
+body.battery-saver .bloom-fx-wrap {
+    filter: none !important;
+}
+@media (max-width: 768px) {
+    .sprite-pot-img,
+    .sprite-plant-img,
+    .cloud-island-img,
+    .gold-icon,
+    .ui-inline-icon,
+    .bug-sprite-img,
+    .pot-fx-wrap,
+    .bloom-fx-wrap {
+        filter: none !important;
+    }
+    .pc3, .pc4, .ambient-sparkles {
+        display: none !important;
+    }
+    .plant-stage-wrap {
+        animation: none !important;
+    }
 }
 
 /* ================= SHOP SEED 2-BUTTON ROW & BULK SEED POPUP ================= */
@@ -2449,7 +2490,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 }
 .beanstalk-repeat-mid {
     width: 100%;
-    background-image: url('../assets/sprites/beanstalk_segment.png?v=202612252112');
+    background-image: url('../assets/sprites/beanstalk_segment.png?v=202612252124');
     background-repeat: repeat-y;
     background-size: 100% auto;
     background-position: top center;

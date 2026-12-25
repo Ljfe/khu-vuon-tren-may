@@ -8,7 +8,9 @@ import {
     update,
     remove,
     onValue,
-    off
+    off,
+    goOffline,
+    goOnline
 } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
 
 const firebaseConfig = {
@@ -832,6 +834,20 @@ const CloudSync = {
             updatedAt: Date.now()
         });
         return { ok: true };
+    },
+
+    // Mobile battery optimization: disconnect Firebase WebSocket while phone screen is locked / tab hidden!
+    setOnlineState(online) {
+        if (!rtdb) return;
+        try {
+            if (online) {
+                goOnline(rtdb);
+            } else {
+                goOffline(rtdb);
+            }
+        } catch (e) {
+            console.warn("Firebase online toggle warn:", e);
+        }
     },
 
     // Admin: Grant any item (pot/crop/product/special) or currency (gold/diamonds) directly to a player's Firebase garden + send gift notification!
