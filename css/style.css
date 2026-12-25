@@ -49,7 +49,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 .auth-screen {
     position: fixed;
     inset: 0;
-    background: url('../assets/login_banner.jpg?v=202612251500') center/cover no-repeat;
+    background: url('../assets/login_banner.jpg?v=202612251510') center/cover no-repeat;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -324,7 +324,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     inset: 0;
     width: 100vw;
     height: 100vh;
-    background: url('../assets/sky_bg.png?v=202612251500') center/cover no-repeat;
+    background: url('../assets/sky_bg.png?v=202612251510') center/cover no-repeat;
     z-index: 0;
     overflow: hidden;
 }
@@ -2231,91 +2231,121 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     .btn-circle-hud { width: 36px; height: 36px; font-size: 15px; }
 
     .garden-viewport {
-        padding: calc(108px + env(safe-area-inset-top, 0px)) 2vw calc(184px + env(safe-area-inset-bottom, 0px));
+        padding: calc(116px + env(safe-area-inset-top, 0px)) 1.5vw calc(198px + env(safe-area-inset-bottom, 0px));
         overflow-x: hidden;
     }
     .garden-column {
-        padding: 14px 0 28px 0;
+        padding: 10px 0 24px 0;
         max-width: 100%;
     }
     .beanstalk-spine {
-        left: -15vw;
-        width: 28vw;
+        left: -17vw;
+        width: 26vw;
         opacity: 0.92;
     }
     .beanstalk-piece { width: 100%; }
 
-    .floors-container { gap: clamp(16px, 2.2vh, 24px); }
+    .floors-container { gap: clamp(14px, 2vh, 22px); }
     .cloud-floor {
-        padding: 4px 3vw 20px;
-        min-height: clamp(152px, 21vh, 198px);
+        padding: 2px 2vw 18px;
+        min-height: clamp(134px, 16vh, 158px);
     }
-    .cloud-island-img { height: clamp(86px, 11vh, 102px); }
-    .floor-header { padding: 0 2px; gap: 4px; }
-    .floor-badge { font-size: clamp(11.5px, 3vw, 13px); padding: 3px 10px; }
+    .cloud-island-img { height: clamp(68px, 8.5vh, 84px); bottom: -4px; }
+    .floor-header { padding: 0 2px; gap: 4px; margin-bottom: 0; }
+    .floor-badge { font-size: clamp(11px, 2.9vw, 12.5px); padding: 2px 9px; }
     .floor-decor-buffs { display: none; }
     .cloud-decor-edge { display: none; }
-    .cloud-decor-hang { width: 10vw; bottom: -36px; }
+    .cloud-decor-hang { width: 9vw; bottom: -32px; }
     .cloud-decor-hang.hang-left { left: 7vw; }
     .cloud-decor-hang.hang-right { right: 7vw; }
-    .cloud-decor-fly { width: 11vw; right: 2vw; top: -10px; }
+    .cloud-decor-fly { width: 10vw; right: 2vw; top: -8px; }
 
+    /* ALL 6 POTS IN ONE SINGLE ROW ON THE CLOUD ISLAND! */
     .slots-row {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 1.2vw;
-        padding: 0 1vw;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 0.6vw;
+        padding: 0 0.5vw;
     }
     .garden-slot {
-        height: clamp(114px, 13.5vh, 132px);
-        min-width: 48px;
-        min-height: 48px;
-        padding-bottom: 8px;
+        height: clamp(98px, 12.2vh, 114px);
+        min-width: 0;
+        padding-bottom: 6px;
+    }
+    .slot-empty-pad {
+        width: clamp(38px, 10vw, 48px);
+        height: clamp(22px, 5.5vw, 28px);
+        font-size: 16px;
+        margin-bottom: 6px;
     }
     .slot-visual {
-        width: clamp(78px, 26vw, 102px);
-        height: clamp(104px, 12.2vh, 118px);
+        width: 100%;
+        height: clamp(86px, 11vh, 102px);
     }
-    .slot-pot-wrap { transform: scale(0.86); transform-origin: bottom center; }
-    .slot-plant-wrap { bottom: 38px; transform: scale(0.84); transform-origin: bottom center; }
-    .slot-timer-pill { font-size: clamp(9.5px, 2.4vw, 11px); padding: 1px 6px; }
-    .slot-bug-btn { min-width: 48px; min-height: 48px; }
+    .slot-pot-wrap { transform: scale(0.62); transform-origin: bottom center; }
+    .slot-plant-wrap { bottom: 26px; transform: scale(0.58); transform-origin: bottom center; }
+    .slot-timer-pill {
+        font-size: 7.8px;
+        padding: 1px 3px;
+        bottom: -6px;
+        max-width: 98%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        letter-spacing: -0.2px;
+    }
+    .floor-header .btn-glossy {
+        font-size: 10px;
+        padding: 3px 8px;
+        min-height: 24px;
+    }
+    .slot-gear-btn { width: 20px; height: 20px; font-size: 10px; top: 12px; right: 0; }
+    .slot-bug-btn { top: 0; right: -4px; transform: scale(0.74); transform-origin: top right; }
 
-    /* Compact side-rail row tucked cleanly above bottom dock with 48x48 touch targets */
+    /* Non-overlapping 8 side-rail medallions neatly fitted above the 2-row Bottom Dock */
     .side-rail {
-        bottom: calc(114px + env(safe-area-inset-bottom, 0px));
-        gap: 1.5vw;
+        bottom: calc(130px + env(safe-area-inset-bottom, 0px));
+        gap: 1.2vw;
     }
+    .rail-left { left: 1.8vw; }
+    .rail-right { right: 1.8vw; }
     .medallion-btn {
-        width: 48px;
-        height: 48px;
-        border-width: 2.5px;
+        width: clamp(36px, 10.2vw, 44px);
+        height: clamp(36px, 10.2vw, 44px);
+        border-width: 2px;
     }
-    .med-icon { font-size: 20px; }
+    .med-icon { font-size: clamp(16px, 4.4vw, 20px); }
     .med-ribbon { display: none; }
 
-    /* Bottom Dock Mobile (Dynamic safe-area-inset-bottom) */
+    /* Bottom Dock Mobile: 2 clean rows (5 tools on Row 1, full-width Quick Seeds on Row 2!) */
     .bottom-dock-wrap {
         bottom: calc(6px + env(safe-area-inset-bottom, 0px));
-        padding: 0 1.8vw;
+        padding: 0 2vw;
     }
     .bottom-dock {
-        padding: 7px 2vw;
-        gap: 1.8vw;
-        border-radius: 22px;
+        flex-direction: column;
+        align-items: stretch;
+        padding: 6px 8px;
+        gap: 6px;
+        border-radius: 20px;
         border-width: 2.5px;
     }
-    .dock-tools { gap: 1.2vw; }
-    .dock-medallion {
-        width: clamp(48px, 12vw, 54px);
-        height: clamp(48px, 12vw, 54px);
-        border-radius: 15px;
+    .dock-tools {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 6px;
+        width: 100%;
     }
-    .dm-img { width: 25px; height: 25px; }
+    .dock-medallion {
+        width: 100%;
+        height: 46px;
+        border-radius: 13px;
+    }
+    .dm-img { width: 22px; height: 22px; }
     .dm-lbl { font-size: 9px; }
-    .dock-divider { height: 36px; }
-    .strip-label { font-size: 10.5px; }
-    .strip-hint { display: none; }
-    .seed-chip { padding: 3px 8px 3px 4px; min-height: 44px; }
+    .dock-divider { display: none; }
+    .strip-label { display: none; }
+    .quick-seeds { gap: 6px; padding-bottom: 1px; }
+    .seed-chip { padding: 3px 8px 3px 4px; min-height: 38px; }
     .seed-chip-name { font-size: 11px; }
     .seed-chip-price { font-size: 10px; }
 
