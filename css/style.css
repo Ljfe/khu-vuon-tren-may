@@ -49,7 +49,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 .auth-screen {
     position: fixed;
     inset: 0;
-    background: url('../assets/login_banner.jpg?v=202612252009') center/cover no-repeat;
+    background: url('../assets/login_banner.jpg?v=202612252025') center/cover no-repeat;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -324,7 +324,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     inset: 0;
     width: 100vw;
     height: 100vh;
-    background: url('../assets/sky_bg.png?v=202612252009') center/cover no-repeat;
+    background: url('../assets/sky_bg.png?v=202612252025') center/cover no-repeat;
     z-index: 0;
     overflow: hidden;
 }
@@ -2187,8 +2187,9 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     100% { opacity: 0; transform: translate(-50%, -68px) scale(0.95); }
 }
 
-/* ================= UNIFIED 2.5D GOLD ICON (.gold-icon) ================= */
-.gold-icon {
+/* ================= UNIFIED 2.5D GOLD ICON (.gold-icon) & ADMIN VISUAL PICKER ================= */
+.gold-icon,
+.ui-inline-icon {
     width: 1.2em;
     height: 1.2em;
     min-width: 18px;
@@ -2198,6 +2199,115 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     display: inline-block;
     margin-right: 3px;
     filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+}
+.admin-picker-wrap {
+    margin: 10px 0 12px;
+    padding: 10px;
+    border-radius: 14px;
+    background: #f8fafc;
+    border: 1.5px solid #e2e8f0;
+}
+.admin-picker-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+.admin-picker-search {
+    padding: 6px 11px;
+    border-radius: 10px;
+    border: 1.5px solid #cbd5e1;
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 700;
+    min-width: 210px;
+    flex: 1;
+    max-width: 320px;
+}
+.admin-picker-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+    gap: 8px;
+    max-height: 235px;
+    overflow-y: auto;
+    padding: 4px 2px;
+}
+.admin-pick-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 3px;
+    padding: 7px 5px;
+    border-radius: 12px;
+    background: #fff;
+    border: 2px solid #e2e8f0;
+    cursor: pointer;
+    transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.admin-pick-card:hover {
+    transform: translateY(-2px);
+    border-color: #a855f7;
+}
+.admin-pick-card.selected {
+    border-color: #7c3aed;
+    background: linear-gradient(180deg, #faf5ff, #f3e8ff);
+    box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.25), 0 4px 10px rgba(124, 58, 237, 0.2);
+}
+.admin-pick-card.selected::after {
+    content: "✓";
+    position: absolute;
+    top: 4px;
+    right: 5px;
+    width: 18px;
+    height: 18px;
+    line-height: 18px;
+    border-radius: 999px;
+    background: #7c3aed;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 900;
+}
+.admin-pick-art {
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.admin-pick-name {
+    font-size: 11.5px;
+    font-weight: 800;
+    color: #1e293b;
+    line-height: 1.2;
+}
+.admin-pick-code {
+    font-size: 9.5px;
+    color: #94a3b8;
+    font-family: monospace;
+    word-break: break-all;
+}
+.admin-grant-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 10px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: #f5f3ff;
+    border: 1.5px solid #ddd6fe;
+}
+.admin-selected-preview {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 800;
+    color: #4c1d95;
 }
 .shelf-pot-stats .gold-icon,
 .shelf-craft-btn .gold-icon,
@@ -2221,7 +2331,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 }
 .beanstalk-repeat-mid {
     width: 100%;
-    background-image: url('../assets/sprites/beanstalk_segment.png?v=202612252009');
+    background-image: url('../assets/sprites/beanstalk_segment.png?v=202612252025');
     background-repeat: repeat-y;
     background-size: 100% auto;
     background-position: top center;
