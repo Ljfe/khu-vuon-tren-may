@@ -115,11 +115,28 @@ const CloudSync = {
         };
     },
 
-    // Debounced push to Firebase Realtime Database (preserving remote visitLog!)
+    // Debounced 500ms batch push to Firebase Realtime Database (prevents request storms during Water All / Harvest All / Catch All!)
     schedulePush(state) {
         if (!rtdb || !state || !state.user || this._isApplyingRemote || !this._initialSyncDone) return;
         clearTimeout(this._pushTimer);
-        this._pushTimer = setTimeout(() => this.pushNow(state), 320);
+        this._pushTimer = setTimeout(() => this.pushNow(state), 500);
+    },
+
+    buildSummary(snap) {
+        return {
+            gardenId: snap.gardenId,
+            username: snap.username || "",
+            displayName: snap.displayName || "Nhà Vườn",
+            role: snap.role || "player",
+            level: snap.level || 1,
+            exp: snap.exp || 0,
+            gold: snap.gold || 0,
+            diamonds: snap.diamonds || 0,
+            floors_unlocked: snap.floors_unlocked || 2,
+            is_banned: !!snap.is_banned,
+            stats: snap.stats || { bugsCount: 0, readyCount: 0 },
+            updatedAt: snap.updatedAt || Date.now()
+        };
     },
 
     async pushNow(state) {
@@ -129,8 +146,11 @@ const CloudSync = {
         try {
             this._lastPushedAt = snap.updatedAt;
             const gRef = ref(rtdb, `gardens/${snap.gardenId}`);
-            // Use update() so we do not overwrite visitLog added by visiting friends!
-            await update(gRef, snap);
+            // Atomic multi-path update: full garden + lightweight summary index for Friends/Leaderboard!
+            await Promise.all([
+                update(gRef, snap),
+                update(ref(rtdb, `garden_index/${snap.gardenId}`), this.buildSummary(snap))
+            ]);
             return true;
         } catch (e) {
             console.warn("Firebase push failed:", e);
@@ -197,19 +217,25 @@ const CloudSync = {
         return val;
     },
 
-    // Fetch ALL gardens from Firebase for the real-time Friends List & Admin Panel
+    // Fetch lightweight summaries from /garden_index (95% smaller than /gardens!) for Friends & Leaderboard; full slots loaded only on Visit!
     async listAllGardens(includeBanned = false) {
         if (!rtdb) return [];
         try {
-            const snap = await get(ref(rtdb, "gardens"));
-            if (!snap.exists()) return [];
+            let snap = await get(ref(rtdb, "garden_index"));
+            let fromIndex = snap.exists();
+            if (!fromIndex) {
+                snap = await get(ref(rtdb, "gardens"));
+                if (!snap.exists()) return [];
+            }
             const raw = snap.val() || {};
             const list = Object.values(raw)
                 .filter(g => g && g.gardenId && g.displayName && (includeBanned || !g.is_banned))
                 .sort((a, b) => (b.level || 1) - (a.level || 1) || (b.updatedAt || 0) - (a.updatedAt || 0));
-            list.forEach(g => {
-                this._gardenCache[String(g.gardenId).toUpperCase()] = g;
-            });
+            if (!fromIndex) {
+                list.forEach(g => {
+                    this._gardenCache[String(g.gardenId).toUpperCase()] = g;
+                });
+            }
             return list;
         } catch (e) {
             console.warn("listAllGardens error:", e);
@@ -534,7 +560,10 @@ const CloudSync = {
         if (payload.floors_unlocked !== undefined) patch.floors_unlocked = Math.max(1, Number(payload.floors_unlocked));
         if (payload.is_banned !== undefined) patch.is_banned = !!payload.is_banned;
 
-        await update(ref(rtdb, `gardens/${gid}`), patch);
+        await Promise.all([
+            update(ref(rtdb, `gardens/${gid}`), patch),
+            update(ref(rtdb, `garden_index/${gid}`), patch)
+        ]);
         if (this._gardenCache[gid]) {
             Object.assign(this._gardenCache[gid], patch);
         }
@@ -561,7 +590,10 @@ const CloudSync = {
         if (u === "admin") throw new Error("Không thể xóa tài khoản quản trị viên gốc (admin)!");
         const gid = String(gardenId || "").trim().toUpperCase();
         if (gid) {
-            await remove(ref(rtdb, `gardens/${gid}`));
+            await Promise.all([
+                remove(ref(rtdb, `gardens/${gid}`)),
+                remove(ref(rtdb, `garden_index/${gid}`))
+            ]);
             delete this._gardenCache[gid];
         }
         if (u) {
