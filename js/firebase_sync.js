@@ -49,6 +49,8 @@ const CloudSync = {
     _unsubVisit: null,
     _lastSeenLogAt: Number(localStorage.getItem("kvtm_last_log_at") || 0),
     _isApplyingRemote: false,
+    _initialSyncDone: false,
+    _lastPushedAt: 0,
 
     getOrCreateGardenId(username = "") {
         const uNorm = String(username || "").trim().toLowerCase();
@@ -114,7 +116,7 @@ const CloudSync = {
 
     // Debounced push to Firebase Realtime Database (preserving remote visitLog!)
     schedulePush(state) {
-        if (!rtdb || !state || !state.user || this._isApplyingRemote) return;
+        if (!rtdb || !state || !state.user || this._isApplyingRemote || !this._initialSyncDone) return;
         clearTimeout(this._pushTimer);
         this._pushTimer = setTimeout(() => this.pushNow(state), 320);
     },
@@ -124,6 +126,7 @@ const CloudSync = {
         const snap = this.buildSnapshot(state);
         if (!snap) return false;
         try {
+            this._lastPushedAt = snap.updatedAt;
             const gRef = ref(rtdb, `gardens/${snap.gardenId}`);
             // Use update() so we do not overwrite visitLog added by visiting friends!
             await update(gRef, snap);

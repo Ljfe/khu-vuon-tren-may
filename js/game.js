@@ -198,7 +198,7 @@ const DECOR_CATALOG = [
         code: 'decor_windchime',
         name: 'Chuông Gió Pha Lê Vỏ Sò',
         slot: 'hang_left',
-        img: 'assets/decor/decor_windchime.png?v=202612251831',
+        img: 'assets/decor/decor_windchime.png?v=202612251837',
         price: 300,
         buff: '+5% EXP tầng mây',
         shortBuff: '+5% EXP',
@@ -208,7 +208,7 @@ const DECOR_CATALOG = [
         code: 'decor_lantern',
         name: 'Đèn Lồng Đỏ Viền Vàng',
         slot: 'hang_right',
-        img: 'assets/decor/decor_lantern.png?v=202612251831',
+        img: 'assets/decor/decor_lantern.png?v=202612251837',
         price: 350,
         buff: '+5% Vàng thu hoạch',
         shortBuff: '+5% Vàng',
@@ -218,7 +218,7 @@ const DECOR_CATALOG = [
         code: 'decor_angel',
         name: 'Tượng Thiên Thần Ôm Sao',
         slot: 'edge',
-        img: 'assets/decor/decor_angel.png?v=202612251831',
+        img: 'assets/decor/decor_angel.png?v=202612251837',
         price: 550,
         buff: '-5% Thời gian lớn',
         shortBuff: '-5% Giờ lớn',
@@ -228,7 +228,7 @@ const DECOR_CATALOG = [
         code: 'decor_butterfly',
         name: 'Đàn Bướm Phát Sáng',
         slot: 'fly',
-        img: 'assets/decor/decor_butterfly.png?v=202612251831',
+        img: 'assets/decor/decor_butterfly.png?v=202612251837',
         price: 480,
         buff: '+5% Tỉ lệ Bọ & EXP',
         shortBuff: '+5% Bọ',
@@ -340,6 +340,11 @@ const Game = {
     enterGame(state) {
         this.visitingFriend = null;
         this.cloudFriends = [];
+        // Block any cloud push until initCloudSyncForUser() finishes comparing & pulling from Firebase!
+        if (window.CloudSync) {
+            CloudSync._initialSyncDone = false;
+            clearTimeout(CloudSync._pushTimer);
+        }
         document.getElementById('auth-screen').classList.add('hidden');
         document.getElementById('game-screen').classList.remove('hidden');
         document.getElementById('visit-banner').classList.add('hidden');
@@ -398,14 +403,15 @@ const Game = {
         const tryStart = async () => {
             if (!window.CloudSync || !this.state?.user) return false;
             const gid = CloudSync.getOrCreateGardenId(this.state.user.username);
-            // Pull from Firebase FIRST if cloud has higher level / more floors / more EXP so a fresh device (e.g. iPhone) never overwrites or gets stuck on an older local save!
+            // Pull from Firebase FIRST if cloud has higher level / more floors / more EXP so a fresh device (e.g. PC or iPhone) NEVER overwrites or gets stuck on an older local save!
             try {
                 const remote = await CloudSync.fetchGarden(gid);
                 const loc = this.state.user;
                 const cloudIsAhead = remote && (
                     (remote.level || 1) > (loc.level || 1) ||
                     ((remote.level || 1) === (loc.level || 1) && (remote.floors_unlocked || 2) > (loc.floors_unlocked || 2)) ||
-                    ((remote.level || 1) === (loc.level || 1) && (remote.exp || 0) > (loc.exp || 0))
+                    ((remote.level || 1) === (loc.level || 1) && (remote.exp || 0) > (loc.exp || 0)) ||
+                    ((remote.level || 1) === (loc.level || 1) && (remote.gold || 0) > (loc.gold || 0))
                 );
                 if (cloudIsAhead) {
                     CloudSync._isApplyingRemote = true;
@@ -416,17 +422,45 @@ const Game = {
                         this.toast(`☁️ Đã đồng bộ vườn Cấp ${remote.level} (#${gid}) từ đám mây!`, 'info');
                     }
                     CloudSync._isApplyingRemote = false;
+                    CloudSync._initialSyncDone = true;
                 } else {
+                    CloudSync._initialSyncDone = true;
                     CloudSync.pushNow(this.state);
                 }
             } catch {
                 // Garden doesn't exist on Firebase yet — push local state to create it
+                CloudSync._initialSyncDone = true;
                 CloudSync.pushNow(this.state);
             }
 
-            CloudSync.listenMyGarden(gid, (remote) => {
-                if (!remote || !this.state || this.visitingFriend) return;
-                // Only apply remote slot updates if friend watered or caught a bug
+            CloudSync.listenMyGarden(gid, async (remote) => {
+                if (!remote || !this.state || this.visitingFriend || CloudSync._isApplyingRemote) return;
+                // Ignore echoes of our own push
+                if (remote.updatedAt && remote.updatedAt <= CloudSync._lastPushedAt) return;
+
+                const loc = this.state.user;
+                const statsChanged = (
+                    (remote.level || 1) !== (loc.level || 1) ||
+                    (remote.floors_unlocked || 2) !== (loc.floors_unlocked || 2) ||
+                    (remote.gold ?? loc.gold) !== loc.gold ||
+                    (remote.diamonds ?? loc.diamonds) !== loc.diamonds ||
+                    (remote.displayName && remote.displayName !== loc.display_name)
+                );
+                if (statsChanged) {
+                    try {
+                        CloudSync._isApplyingRemote = true;
+                        if (remote.decor) CloudDecor.save(remote.decor);
+                        const imp = await API.post('/api/cloud/import', { cloud_data: remote });
+                        if (imp?.state) this.applyState(imp.state);
+                    } catch (e) {
+                        console.warn('Real-time cloud sync warn:', e);
+                    } finally {
+                        CloudSync._isApplyingRemote = false;
+                    }
+                    return;
+                }
+
+                // Also apply remote slot updates if friend watered or caught a bug
                 if (Array.isArray(remote.garden_slots) && remote.garden_slots.length === this.state.garden_slots.length) {
                     let changed = false;
                     for (const rs of remote.garden_slots) {
@@ -973,8 +1007,8 @@ const Game = {
             const res = await API.post('/api/garden/harvest', { slot_id: slotId, harvest_all: false });
             SoundFX.playHarvest();
             this.spawnFloatText(slotId, `✨ +${res.level_info?.exp_gained || 10} EXP`);
-            this.spawnFlyToHUD(slotId, 'assets/ui/icon_exp.png?v=202612251831', 'hud-exp-pill');
-            this.spawnFlyToHUD(slotId, 'assets/ui/icon_gold.png?v=202612251831', 'hud-gold-pill');
+            this.spawnFlyToHUD(slotId, 'assets/ui/icon_exp.png?v=202612251837', 'hud-exp-pill');
+            this.spawnFlyToHUD(slotId, 'assets/ui/icon_gold.png?v=202612251837', 'hud-gold-pill');
             this.applyState(res.state);
             this.toast(res.message);
             if (res.level_info?.leveled_up) {
@@ -1023,8 +1057,8 @@ const Game = {
             readyIds.slice(0, 6).forEach((sid, idx) => {
                 setTimeout(() => {
                     SoundFX.playHarvest();
-                    this.spawnFlyToHUD(sid, 'assets/ui/icon_exp.png?v=202612251831', 'hud-exp-pill');
-                    this.spawnFlyToHUD(sid, 'assets/ui/icon_gold.png?v=202612251831', 'hud-gold-pill');
+                    this.spawnFlyToHUD(sid, 'assets/ui/icon_exp.png?v=202612251837', 'hud-exp-pill');
+                    this.spawnFlyToHUD(sid, 'assets/ui/icon_gold.png?v=202612251837', 'hud-gold-pill');
                 }, idx * 80);
             });
             if (readyIds.length === 0) SoundFX.playHarvest();
@@ -1045,8 +1079,8 @@ const Game = {
             const res = await API.post('/api/garden/catch-bug', { slot_id: slotId });
             SoundFX.playHarvest();
             this.spawnFloatText(slotId, '✨ Bắt sâu thành công!');
-            this.spawnFlyToHUD(slotId, 'assets/ui/icon_gold.png?v=202612251831', 'hud-gold-pill');
-            this.spawnFlyToHUD(slotId, 'assets/ui/icon_exp.png?v=202612251831', 'hud-exp-pill');
+            this.spawnFlyToHUD(slotId, 'assets/ui/icon_gold.png?v=202612251837', 'hud-gold-pill');
+            this.spawnFlyToHUD(slotId, 'assets/ui/icon_exp.png?v=202612251837', 'hud-exp-pill');
             this.applyState(res.state);
             this.toast(res.message);
         } catch (e) {
@@ -1068,7 +1102,7 @@ const Game = {
                 const res = await API.post('/api/garden/catch-bug', { slot_id: s.id });
                 lastState = res.state;
                 this.spawnFloatText(s.id, '🦋 +Vàng & Đá!');
-                this.spawnFlyToHUD(s.id, 'assets/ui/icon_gold.png?v=202612251831', 'hud-gold-pill');
+                this.spawnFlyToHUD(s.id, 'assets/ui/icon_gold.png?v=202612251837', 'hud-gold-pill');
                 caught++;
             } catch (e) {}
         }
@@ -1212,7 +1246,7 @@ const Game = {
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;font-weight:800;color:#6b3b1f;margin:8px 0;">
                     <span>Chi phí: <strong>🪙 ${upGold}</strong></span>
                     <span style="display:inline-flex;align-items:center;gap:4px;">
-                        <img src="assets/ui/item_star_stone.png?v=202612251831" width="22" height="22" alt="Đá" />
+                        <img src="assets/ui/item_star_stone.png?v=202612251837" width="22" height="22" alt="Đá" />
                         <strong>${upStone} Đá Sao</strong> (Có: ${haveStone})
                     </span>
                     <span>• Tỉ lệ: <strong>${baseRate}%</strong></span>
@@ -1220,7 +1254,7 @@ const Game = {
                 <div style="display:flex;flex-wrap:wrap;gap:8px;">
                     <button class="btn-glossy btn-amber btn-sm" onclick="Game.upgradePot(${slotId}, false)">🔨 Nâng Cấp Thường (${baseRate}%)</button>
                     <button class="btn-glossy btn-purple btn-sm" onclick="Game.upgradePot(${slotId}, true)">
-                        <img src="assets/ui/item_magic_dust.png?v=202612251831" width="20" height="20" alt="Bụi phép" />
+                        <img src="assets/ui/item_magic_dust.png?v=202612251837" width="20" height="20" alt="Bụi phép" />
                         Dùng Bụi Phép (+20% • Có: ${haveCharm})
                     </button>
                 </div>
@@ -1802,8 +1836,8 @@ const Game = {
             }
             for (let i = 0; i < 5; i++) {
                 setTimeout(() => {
-                    this.spawnFlyToHUD(0, 'assets/ui/icon_gold.png?v=202612251831', 'hud-gold-pill');
-                    if (i % 2 === 0) this.spawnFlyToHUD(0, 'assets/ui/icon_exp.png?v=202612251831', 'hud-exp-pill');
+                    this.spawnFlyToHUD(0, 'assets/ui/icon_gold.png?v=202612251837', 'hud-gold-pill');
+                    if (i % 2 === 0) this.spawnFlyToHUD(0, 'assets/ui/icon_exp.png?v=202612251837', 'hud-exp-pill');
                 }, i * 95);
             }
         } catch (e) { SoundFX.playError(); this.toast(e.message, 'error'); }
@@ -2177,7 +2211,7 @@ const Game = {
             this.patchSlotDOM(target, true);
             SoundFX.playSteal();
             this.spawnFloatText(target.id, `🖐️ +1 ${res.plantName} & +15 EXP!`);
-            this.spawnFlyToHUD(target.id, 'assets/ui/icon_exp.png?v=202612251831', 'hud-exp-pill');
+            this.spawnFlyToHUD(target.id, 'assets/ui/icon_exp.png?v=202612251837', 'hud-exp-pill');
             this.toast(`😈 Hái trộm thành công +1 ${res.plantName} vào Kho & +15 EXP!`);
             API.post('/api/friends/steal-reward', { plant_code: res.plantCode, exp: res.exp }).then(rew => {
                 if (rew?.state) {
@@ -2209,8 +2243,8 @@ const Game = {
             this.updateVisitBanner();
             SoundFX.playWater();
             this.spawnFloatText(target.id, '💧 -15% giờ • +20🪙');
-            this.spawnFlyToHUD(target.id, 'assets/ui/icon_gold.png?v=202612251831', 'hud-gold-pill');
-            this.spawnFlyToHUD(target.id, 'assets/ui/icon_exp.png?v=202612251831', 'hud-exp-pill');
+            this.spawnFlyToHUD(target.id, 'assets/ui/icon_gold.png?v=202612251837', 'hud-gold-pill');
+            this.spawnFlyToHUD(target.id, 'assets/ui/icon_exp.png?v=202612251837', 'hud-exp-pill');
             this.toast(`💧 Đã tưới nước hộ ${this.visitingFriend.owner.display_name}! Nhận +20🪙 & +10 EXP!`);
             API.post('/api/friends/coop-reward', { gold: res.gold, exp: res.exp, drop_stone: false }).then(rew => {
                 if (rew?.state) {
@@ -2241,8 +2275,8 @@ const Game = {
             this.updateVisitBanner();
             SoundFX.playHarvest();
             this.spawnFloatText(target.id, res.dropStone ? '🥅 +30🪙 & +1 Đá Sao!' : '🥅 +30🪙 & +15 EXP!');
-            this.spawnFlyToHUD(target.id, 'assets/ui/icon_gold.png?v=202612251831', 'hud-gold-pill');
-            this.spawnFlyToHUD(target.id, 'assets/ui/icon_exp.png?v=202612251831', 'hud-exp-pill');
+            this.spawnFlyToHUD(target.id, 'assets/ui/icon_gold.png?v=202612251837', 'hud-gold-pill');
+            this.spawnFlyToHUD(target.id, 'assets/ui/icon_exp.png?v=202612251837', 'hud-exp-pill');
             this.toast(`🥅 Bắt sâu hộ thành công! Nhận +30🪙, +15 EXP${res.dropStone ? ' & +1 Đá Sao!' : '!'}`);
             API.post('/api/friends/coop-reward', { gold: res.gold, exp: res.exp, drop_stone: res.dropStone }).then(rew => {
                 if (rew?.state) {
