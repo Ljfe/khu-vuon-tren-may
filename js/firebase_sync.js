@@ -164,6 +164,13 @@ const CloudSync = {
         }
     },
 
+    _gardenCache: {},
+
+    getCachedGarden(gid) {
+        if (!gid) return null;
+        return this._gardenCache[String(gid).trim().toUpperCase()] || null;
+    },
+
     // Restore / link a garden by 6-char Garden ID (PC <-> iPhone sync!)
     async fetchGarden(gid) {
         if (!rtdb) throw new Error("Chưa kết nối được Firebase");
@@ -171,7 +178,9 @@ const CloudSync = {
         if (gid.length !== 6) throw new Error("Mã ID vườn gồm đúng 6 ký tự (VD: SKY49A)");
         const snap = await get(ref(rtdb, `gardens/${gid}`));
         if (!snap.exists()) throw new Error(`Không tìm thấy khu vườn có mã ID "${gid}"`);
-        return snap.val();
+        const val = snap.val();
+        this._gardenCache[gid] = val;
+        return val;
     },
 
     // Fetch ALL gardens from Firebase for the real-time Friends List
@@ -181,9 +190,13 @@ const CloudSync = {
             const snap = await get(ref(rtdb, "gardens"));
             if (!snap.exists()) return [];
             const raw = snap.val() || {};
-            return Object.values(raw)
+            const list = Object.values(raw)
                 .filter(g => g && g.gardenId && g.displayName)
                 .sort((a, b) => (b.level || 1) - (a.level || 1) || (b.updatedAt || 0) - (a.updatedAt || 0));
+            list.forEach(g => {
+                this._gardenCache[String(g.gardenId).toUpperCase()] = g;
+            });
+            return list;
         } catch (e) {
             console.warn("listAllGardens error:", e);
             return [];
@@ -194,10 +207,13 @@ const CloudSync = {
     listenFriendGarden(friendGid, onUpdate) {
         this.stopFriendListener();
         if (!rtdb || !friendGid) return;
-        const gRef = ref(rtdb, `gardens/${friendGid}`);
+        const gid = String(friendGid).trim().toUpperCase();
+        const gRef = ref(rtdb, `gardens/${gid}`);
         const cb = (snap) => {
             if (snap.exists() && typeof onUpdate === "function") {
-                onUpdate(snap.val());
+                const val = snap.val();
+                this._gardenCache[gid] = val;
+                onUpdate(val);
             }
         };
         onValue(gRef, cb);
@@ -225,24 +241,43 @@ const CloudSync = {
         return n;
     },
 
-    // Co-op Action 1: Water a friend's growing plant (-15% grow duration) in Firebase!
+    // Helper: find slot & its Firebase key inside raw garden_slots (array or object)
+    _findSlotEntry(rawSlots, slotId) {
+        if (!rawSlots) return null;
+        if (Array.isArray(rawSlots)) {
+            const idx = rawSlots.findIndex(s => s && Number(s.id) === Number(slotId));
+            return idx >= 0 ? { key: String(idx), slot: rawSlots[idx] } : null;
+        }
+        for (const [k, s] of Object.entries(rawSlots)) {
+            if (s && Number(s.id) === Number(slotId)) return { key: k, slot: s };
+        }
+        return null;
+    },
+
+    // Co-op Action 1: Water a friend's growing plant (-15% grow duration) in Firebase (fast single-slot patch!)
     async helpWaterFriendSlot(friendGid, slotId, helperName) {
         if (!rtdb) throw new Error("Chưa kết nối Firebase");
         if (this.getHelpsUsedToday(friendGid) >= 5) {
             throw new Error("Hôm nay bạn đã giúp người bạn này đủ 5/5 lượt rồi!");
         }
-        const gRef = ref(rtdb, `gardens/${friendGid}`);
-        const snap = await get(gRef);
-        if (!snap.exists()) throw new Error("Khu vườn bạn bè không còn tồn tại");
-        const data = snap.val();
-        const slots = Array.isArray(data.garden_slots) ? data.garden_slots : Object.values(data.garden_slots || {});
-        const slot = slots.find(s => Number(s.id) === Number(slotId));
-        if (!slot || !slot.plant_code) throw new Error("Chậu này chưa trồng cây");
+        const gid = String(friendGid).trim().toUpperCase();
+        const gRef = ref(rtdb, `gardens/${gid}`);
+        let data = this._gardenCache[gid];
+        if (!data) {
+            const snap = await get(gRef);
+            if (!snap.exists()) throw new Error("Khu vườn bạn bè không còn tồn tại");
+            data = snap.val();
+            this._gardenCache[gid] = data;
+        }
+        const entry = this._findSlotEntry(data.garden_slots, slotId);
+        if (!entry || !entry.slot.plant_code) throw new Error("Chậu này chưa trồng cây");
+        const slot = entry.slot;
         const now = Date.now() / 1000;
         if (now >= (slot.planted_at || 0) + (slot.grow_duration || 0)) {
             throw new Error("Cây này đã nở rộ rồi, không cần tưới thêm!");
         }
-        slot.grow_duration = Math.max(2, (slot.grow_duration || 20) * 0.85);
+        const newDur = Math.max(2, (slot.grow_duration || 20) * 0.85);
+        slot.grow_duration = newDur;
         slot.watered = 1;
 
         const logs = Array.isArray(data.visitLog) ? data.visitLog.slice(-9) : [];
@@ -252,14 +287,17 @@ const CloudSync = {
             action: "tưới nước giúp cây lớn nhanh hơn 15%!",
             at: Date.now()
         });
+        data.visitLog = logs;
+        this.incHelpsUsedToday(gid);
 
-        await update(gRef, {
-            garden_slots: slots,
+        const patch = {
+            [`garden_slots/${entry.key}/grow_duration`]: newDur,
+            [`garden_slots/${entry.key}/watered`]: 1,
             visitLog: logs,
             updatedAt: Date.now()
-        });
-        this.incHelpsUsedToday(friendGid);
-        return { ok: true, gold: 20, exp: 10 };
+        };
+        update(gRef, patch).catch(e => console.warn("Water friend sync warn:", e));
+        return { ok: true, gold: 20, exp: 10, newDur };
     },
 
     // Daily steal limit tracker: max 3 steals/day per friend
@@ -276,19 +314,24 @@ const CloudSync = {
         return n;
     },
 
-    // Co-op Action 3: Steal 1 unit of a blooming crop from a friend (max 1/pot, max 3/day/friend, 30% guard!)
+    // Co-op Action 3: Steal 1 unit of a blooming crop from a friend (fast single-slot patch, 0ms UI freeze!)
     async stealFriendCrop(friendGid, slotId, thiefName, plantNameLookup) {
         if (!rtdb) throw new Error("Chưa kết nối Firebase");
-        if (this.getStealsUsedToday(friendGid) >= 3) {
+        const gid = String(friendGid).trim().toUpperCase();
+        if (this.getStealsUsedToday(gid) >= 3) {
             throw new Error("Hôm nay bạn đã hái trộm vườn này đủ 3/3 lượt rồi! Chừa cho bạn ít hoa nhé 😄");
         }
-        const gRef = ref(rtdb, `gardens/${friendGid}`);
-        const snap = await get(gRef);
-        if (!snap.exists()) throw new Error("Khu vườn bạn bè không còn tồn tại");
-        const data = snap.val();
-        const slots = Array.isArray(data.garden_slots) ? data.garden_slots : Object.values(data.garden_slots || {});
-        const slot = slots.find(s => Number(s.id) === Number(slotId));
-        if (!slot || !slot.plant_code) throw new Error("Chậu này chưa trồng cây!");
+        const gRef = ref(rtdb, `gardens/${gid}`);
+        let data = this._gardenCache[gid];
+        if (!data) {
+            const snap = await get(gRef);
+            if (!snap.exists()) throw new Error("Khu vườn bạn bè không còn tồn tại");
+            data = snap.val();
+            this._gardenCache[gid] = data;
+        }
+        const entry = this._findSlotEntry(data.garden_slots, slotId);
+        if (!entry || !entry.slot.plant_code) throw new Error("Chậu này chưa trồng cây!");
+        const slot = entry.slot;
         const now = Date.now() / 1000;
         if (now < (slot.planted_at || 0) + (slot.grow_duration || 0)) {
             throw new Error("Hoa chưa chín, chưa thể hái trộm!");
@@ -304,14 +347,15 @@ const CloudSync = {
         const logs = Array.isArray(data.visitLog) ? data.visitLog.slice(-9) : [];
 
         if (hasGuard && Math.random() < 0.30) {
-            this.incStealsUsedToday(friendGid);
+            this.incStealsUsedToday(gid);
             logs.push({
                 fromId: this.gardenId,
                 fromName: thiefName || "Nhà Vườn",
                 action: `định hái trộm ${plantName} nhưng bị Tượng Thiên Thần / Chậu Quý phát hiện! 🚨`,
                 at: Date.now()
             });
-            await update(gRef, { visitLog: logs, updatedAt: Date.now() });
+            data.visitLog = logs;
+            update(gRef, { visitLog: logs, updatedAt: Date.now() }).catch(e => console.warn("Steal caught sync warn:", e));
             return { ok: true, caught: true, plantCode: slot.plant_code, plantName };
         }
 
@@ -322,12 +366,15 @@ const CloudSync = {
             action: `lẻn vào hái trộm 1 ${plantName} của bạn! 😈`,
             at: Date.now()
         });
-        await update(gRef, {
-            garden_slots: slots,
+        data.visitLog = logs;
+        this.incStealsUsedToday(gid);
+
+        const patch = {
+            [`garden_slots/${entry.key}/stolen_once`]: 1,
             visitLog: logs,
             updatedAt: Date.now()
-        });
-        this.incStealsUsedToday(friendGid);
+        };
+        update(gRef, patch).catch(e => console.warn("Steal sync warn:", e));
         return { ok: true, caught: false, plantCode: slot.plant_code, plantName, exp: 15 };
     },
 
@@ -388,23 +435,29 @@ const CloudSync = {
         return { account: acc, garden };
     },
 
-    // Co-op Action 2: Catch a bug on a friend's plant in Firebase!
+    // Co-op Action 2: Catch a bug on a friend's plant in Firebase (fast single-slot patch!)
     async helpCatchFriendBug(friendGid, slotId, helperName) {
         if (!rtdb) throw new Error("Chưa kết nối Firebase");
-        if (this.getHelpsUsedToday(friendGid) >= 5) {
+        const gid = String(friendGid).trim().toUpperCase();
+        if (this.getHelpsUsedToday(gid) >= 5) {
             throw new Error("Hôm nay bạn đã giúp người bạn này đủ 5/5 lượt rồi!");
         }
-        const gRef = ref(rtdb, `gardens/${friendGid}`);
-        const snap = await get(gRef);
-        if (!snap.exists()) throw new Error("Khu vườn bạn bè không còn tồn tại");
-        const data = snap.val();
-        const slots = Array.isArray(data.garden_slots) ? data.garden_slots : Object.values(data.garden_slots || {});
-        const slot = slots.find(s => Number(s.id) === Number(slotId));
-        if (!slot || !slot.has_bug) throw new Error("Chậu này không có sâu/bọ!");
+        const gRef = ref(rtdb, `gardens/${gid}`);
+        let data = this._gardenCache[gid];
+        if (!data) {
+            const snap = await get(gRef);
+            if (!snap.exists()) throw new Error("Khu vườn bạn bè không còn tồn tại");
+            data = snap.val();
+            this._gardenCache[gid] = data;
+        }
+        const entry = this._findSlotEntry(data.garden_slots, slotId);
+        if (!entry || !entry.slot.has_bug) throw new Error("Chậu này không có sâu/bọ!");
+        const slot = entry.slot;
         slot.has_bug = 0;
         slot.bug_type = null;
 
-        const bugsCount = slots.filter(s => s.has_bug).length;
+        const allSlots = Array.isArray(data.garden_slots) ? data.garden_slots : Object.values(data.garden_slots || {});
+        const bugsCount = allSlots.filter(s => s && s.has_bug).length;
         const logs = Array.isArray(data.visitLog) ? data.visitLog.slice(-9) : [];
         logs.push({
             fromId: this.gardenId,
@@ -412,15 +465,18 @@ const CloudSync = {
             action: "bắt sâu hộ trên khu vườn của bạn!",
             at: Date.now()
         });
+        data.visitLog = logs;
+        this.incHelpsUsedToday(gid);
+        const dropStone = Math.random() < 0.35;
 
-        await update(gRef, {
-            garden_slots: slots,
+        const patch = {
+            [`garden_slots/${entry.key}/has_bug`]: 0,
+            [`garden_slots/${entry.key}/bug_type`]: null,
             "stats/bugsCount": bugsCount,
             visitLog: logs,
             updatedAt: Date.now()
-        });
-        this.incHelpsUsedToday(friendGid);
-        const dropStone = Math.random() < 0.35;
+        };
+        update(gRef, patch).catch(e => console.warn("Catch bug sync warn:", e));
         return { ok: true, gold: 30, exp: 15, dropStone };
     }
 };

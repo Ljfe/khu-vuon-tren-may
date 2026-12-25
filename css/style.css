@@ -49,7 +49,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 .auth-screen {
     position: fixed;
     inset: 0;
-    background: url('../assets/login_banner.jpg?v=202612251519') center/cover no-repeat;
+    background: url('../assets/login_banner.jpg?v=202612251530') center/cover no-repeat;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -324,7 +324,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     inset: 0;
     width: 100vw;
     height: 100vh;
-    background: url('../assets/sky_bg.png?v=202612251519') center/cover no-repeat;
+    background: url('../assets/sky_bg.png?v=202612251530') center/cover no-repeat;
     z-index: 0;
     overflow: hidden;
 }
@@ -2314,7 +2314,16 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
         font-size: 11px;
         line-height: 1.25;
         text-align: center;
-        background: linear-gradient(180deg, rgba(146, 78, 24, 0.68) 0%, rgba(84, 42, 12, 0.74) 100%);
+        background: linear-gradient(180deg, rgba(138, 72, 22, 0.80) 0%, rgba(78, 38, 10, 0.84) 100%);
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+    }
+    /* Reduce heavy per-sprite GPU drop-shadow filters on mobile when 36 pots are visible */
+    .slot-plant-wrap, .slot-pot-wrap {
+        filter: none !important;
+    }
+    .cloud-floor {
+        contain: layout style;
     }
     .visit-actions {
         display: grid;
