@@ -481,14 +481,17 @@ const LocalBackend = {
             let cnt = 0;
             const now = this.now();
             for (const s of slots) {
-                if (!s.pot_code || s.plant_code || user.gold < plant.seed_price) continue;
+                if (!s.pot_code || s.plant_code) continue;
+                const invSeed = this._getInv(db, uid, 'seed', plant.code);
+                if (invSeed <= 0 && user.gold < plant.seed_price) continue;
                 const pot = db.pots.find(p => p.code === s.pot_code);
                 const spd = (pot ? pot.speed_bonus : 0) + (s.pot_level || 0) * 4;
                 s.plant_code = plant.code;
                 s.planted_at = now;
                 s.grow_duration = Math.max(4, plant.grow_time * (1 - Math.min(0.75, spd / 100)) / gSpeed);
                 s.watered = 0; s.has_bug = 0; s.bug_type = null;
-                user.gold -= plant.seed_price;
+                if (invSeed > 0) this._addInv(db, uid, 'seed', plant.code, -1);
+                else user.gold -= plant.seed_price;
                 cnt++;
             }
             if (!cnt) fail('Không đủ Vàng để mua hạt giống');
@@ -677,6 +680,17 @@ const LocalBackend = {
 
         // Shop & Warehouse
         if (method === 'POST' && path === '/api/shop/buy') {
+            if (body.item_type === 'seed') {
+                const sqty = Math.max(1, Math.min(9999, Math.floor(Number(body.quantity || 1))));
+                const plant = db.plants.find(p => p.code === body.item_code);
+                if (!plant) fail('Hạt giống không tồn tại');
+                if (user.level < plant.unlock_level) fail(`Cần đạt Cấp ${plant.unlock_level} để mua ${plant.name}`);
+                const totalGold = plant.seed_price * sqty;
+                if (user.gold < totalGold) fail(`Không đủ Vàng (cần ${totalGold.toLocaleString()} Vàng)`);
+                user.gold -= totalGold;
+                this._addInv(db, uid, 'seed', plant.code, sqty);
+                return { ok: true, message: `+${sqty.toLocaleString()} ${plant.name}`, state: this._state(db, user, false) };
+            }
             const qty = Math.max(1, Math.min(50, Number(body.quantity || 1)));
             if (body.item_type === 'pot') {
                 const pot = db.pots.find(p => p.code === body.item_code);

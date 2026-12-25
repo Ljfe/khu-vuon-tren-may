@@ -49,7 +49,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 .auth-screen {
     position: fixed;
     inset: 0;
-    background: url('../assets/login_banner.jpg?v=202612252102') center/cover no-repeat;
+    background: url('../assets/login_banner.jpg?v=202612252112') center/cover no-repeat;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -324,7 +324,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     inset: 0;
     width: 100vw;
     height: 100vh;
-    background: url('../assets/sky_bg.png?v=202612252102') center/cover no-repeat;
+    background: url('../assets/sky_bg.png?v=202612252112') center/cover no-repeat;
     z-index: 0;
     overflow: hidden;
 }
@@ -2187,6 +2187,124 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     100% { opacity: 0; transform: translate(-50%, -68px) scale(0.95); }
 }
 
+/* ================= SHOP SEED 2-BUTTON ROW & BULK SEED POPUP ================= */
+.seed-buy-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+    margin-top: auto;
+}
+.seed-buy-row .btn-glossy {
+    width: 100%;
+    padding: 6px 6px;
+    font-size: clamp(11.5px, 1.15vw, 13px);
+    white-space: nowrap;
+}
+.seed-chip-owned {
+    display: inline-block;
+    background: linear-gradient(180deg, #4ade80, #15803d);
+    color: #fff;
+    font-size: 9.5px;
+    font-weight: 900;
+    padding: 0 5px;
+    border-radius: 999px;
+    margin-left: 3px;
+    vertical-align: middle;
+}
+.bulk-seed-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 95;
+    background: rgba(15, 23, 42, 0.56);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+}
+.bulk-seed-window {
+    width: min(94vw, 410px);
+    background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+    border: 4px solid #b45309;
+    border-radius: 26px;
+    box-shadow: 0 0 0 3px #fff, 0 18px 42px rgba(15, 23, 42, 0.42);
+    overflow: hidden;
+    animation: modalPopIn 0.22s cubic-bezier(0.2, 1.45, 0.4, 1);
+}
+.bulk-seed-body {
+    padding: 16px 18px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.bulk-seed-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.85);
+    border: 2px solid #fde68a;
+}
+.bulk-seed-stepper {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+}
+.bulk-step-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    font-size: 22px;
+    font-weight: 900;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 !important;
+}
+.bulk-qty-input {
+    width: 112px;
+    height: 44px;
+    text-align: center;
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 900;
+    color: #78350f;
+    background: #fff;
+    border: 2.5px solid #d97706;
+    border-radius: 14px;
+    box-shadow: inset 0 2px 4px rgba(120, 53, 15, 0.14);
+}
+.bulk-seed-quick {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+.bulk-seed-total {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    border-radius: 14px;
+    background: #fff;
+    border: 2px solid #f59e0b;
+    font-family: var(--font-display);
+    font-size: 15px;
+    font-weight: 900;
+    color: #78350f;
+}
+.bulk-seed-total.insufficient {
+    border-color: #ef4444;
+    background: #fef2f2;
+    color: #b91c1c;
+}
+.bulk-seed-actions {
+    display: grid;
+    grid-template-columns: 1fr 1.5fr;
+    gap: 10px;
+}
+
 /* ================= UNIFIED 2.5D GOLD ICON (.gold-icon) & ADMIN VISUAL PICKER ================= */
 .gold-icon,
 .ui-inline-icon {
@@ -2331,7 +2449,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 }
 .beanstalk-repeat-mid {
     width: 100%;
-    background-image: url('../assets/sprites/beanstalk_segment.png?v=202612252102');
+    background-image: url('../assets/sprites/beanstalk_segment.png?v=202612252112');
     background-repeat: repeat-y;
     background-size: 100% auto;
     background-position: top center;
