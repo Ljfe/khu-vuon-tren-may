@@ -18,7 +18,24 @@ const LocalBackend = {
 
     now() { return Date.now() / 1000; },
     today() { return new Date().toISOString().slice(0, 10); },
-    expNeeded(lvl) { return Math.floor(100 * Math.pow(lvl, 1.45)); },
+    expNeeded(lvl, cfg = null) {
+        const expPow = Number(cfg?.level_exp_exponent || 1.45);
+        return Math.max(100, Math.round((100 * Math.pow(Math.max(1, lvl), expPow)) / 10) * 10);
+    },
+    floorUnlockReq(nextFloorNum, cfg = null) {
+        const n = Math.max(3, Number(nextFloorNum));
+        if (n <= 8) {
+            const reqLvl = 1 + (n - 2) * Number(cfg?.floor_unlock_level_step || 2);
+            const gold = Math.max(300, Number(cfg?.floor_unlock_base_gold || 600) + (n - 3) * Number(cfg?.floor_unlock_gold_step || 950));
+            return { reqLvl, gold, stones: 0 };
+        }
+        const growthRate = Number(cfg?.floor_unlock_growth_rate || 1.35);
+        const reqLvl = Math.max(1, n * 3);
+        const rawGold = 2000 * Math.pow(growthRate, n - 1);
+        const gold = rawGold >= 10000 ? Math.round(rawGold / 1000) * 1000 : Math.round(rawGold / 100) * 100;
+        const stones = Math.min(20, Math.max(2, (n - 7) * 2));
+        return { reqLvl, gold, stones };
+    },
 
     loadDB() {
         try {
@@ -219,17 +236,21 @@ const LocalBackend = {
         const mult = Number(db.config.exp_multiplier || 1.0);
         const actual = Math.max(0, Math.round(expGain * mult));
         user.exp += actual;
-        let leveled_up = false, bonus_gold = 0, bonus_diamonds = 0;
-        while (user.exp >= this.expNeeded(user.level)) {
-            user.exp -= this.expNeeded(user.level);
+        let leveled_up = false, bonus_gold = 0, bonus_diamonds = 0, bonus_warehouse = 0;
+        while (user.exp >= this.expNeeded(user.level, db.config)) {
+            user.exp -= this.expNeeded(user.level, db.config);
             user.level += 1;
             leveled_up = true;
             bonus_gold += 150 * user.level;
-            bonus_diamonds += 2;
+            bonus_diamonds += (user.level % 5 === 0 ? 5 : 2);
+            if (user.level % 2 === 0) {
+                user.warehouse_capacity = (user.warehouse_capacity || 60) + 5;
+                bonus_warehouse += 5;
+            }
         }
         user.gold += bonus_gold;
         user.diamonds += bonus_diamonds;
-        return { exp_gained: actual, leveled_up, new_level: user.level, bonus_gold, bonus_diamonds };
+        return { exp_gained: actual, leveled_up, new_level: user.level, bonus_gold, bonus_diamonds, bonus_warehouse };
     },
 
     _ensureQuests(db, uid) {
@@ -312,7 +333,7 @@ const LocalBackend = {
     _serializeUser(u) {
         return {
             id: u.id, username: u.username, display_name: u.display_name, role: u.role, is_banned: !!u.is_banned,
-            level: u.level, exp: u.exp, exp_needed: this.expNeeded(u.level),
+            level: u.level, exp: u.exp, exp_needed: this.expNeeded(u.level, db.config),
             gold: u.gold, diamonds: u.diamonds, reputation: u.reputation,
             floors_unlocked: u.floors_unlocked, warehouse_capacity: u.warehouse_capacity,
             last_daily_claim: u.last_daily_claim || '', daily_streak: u.daily_streak || 0,
@@ -526,18 +547,31 @@ const LocalBackend = {
             if (drop) this._addInv(db, uid, 'special', 'upgrade_stone', 1);
             return { ok: true, message: `Bắt sâu thành công! +${g} Vàng, +${lvl_res.exp_gained} EXP${drop ? ' & +1 Đá Sao!' : ''}`, state: this._state(db, user) };
         }
+        if (method === 'POST' && path === '/api/auth/change-password') {
+            const oldP = String(body.old_password || '');
+            const newP = String(body.new_password || '');
+            if (newP.length < 4) fail('Mật khẩu mới phải có ít nhất 4 ký tự!');
+            if (user.password && user.password !== oldP) fail('Mật khẩu hiện tại không đúng!');
+            user.password = newP;
+            this.saveDB(db);
+            return { ok: true, message: '🔑 Đã đổi mật khẩu thành công!' };
+        }
         if (method === 'POST' && path === '/api/garden/unlock-floor') {
-            const fl = user.floors_unlocked, maxF = Number(cfg.max_floors || 8);
-            if (fl >= maxF) fail('Bạn đã mở khóa tối đa tất cả tầng mây!');
-            const reqLvl = 1 + (fl - 1) * Number(cfg.floor_unlock_level_step || 2);
-            const cost = Math.max(300, Number(cfg.floor_unlock_base_gold || 600) + (fl - 2) * Number(cfg.floor_unlock_gold_step || 950));
-            if (user.level < reqLvl) fail(`Cần đạt Cấp ${reqLvl}`);
-            if (user.gold < cost) fail(`Cần ${cost} Vàng`);
-            user.gold -= cost; user.floors_unlocked += 1;
+            const fl = user.floors_unlocked;
+            const nextNum = fl + 1;
+            const req = this.floorUnlockReq(nextNum, cfg);
+            if (user.level < req.reqLvl) fail(`Cần đạt Cấp ${req.reqLvl} để mở Tầng Mây ${nextNum}`);
+            if (user.gold < req.gold) fail(`Cần ${req.gold.toLocaleString()} Vàng để mở Tầng Mây ${nextNum}`);
+            if (req.stones > 0 && this._getInv(db, uid, 'special', 'upgrade_stone') < req.stones) {
+                fail(`Cần ${req.stones} Đá Sao để mở Tầng Mây ${nextNum} (kiếm từ Đơn hàng / Bắt sâu)!`);
+            }
+            user.gold -= req.gold;
+            if (req.stones > 0) this._addInv(db, uid, 'special', 'upgrade_stone', -req.stones);
+            user.floors_unlocked += 1;
             for (let sl = 0; sl < Number(cfg.slots_per_floor || 6); sl++) {
                 db.garden_slots.push({ id: this._id(db), user_id: uid, floor_index: fl, slot_index: sl, pot_code: null, pot_level: 0, plant_code: null, planted_at: null, grow_duration: null, watered: 0, has_bug: 0, bug_type: null });
             }
-            return { ok: true, message: `Chúc mừng! Đã mở khóa Tầng Mây ${fl + 1}!`, state: this._state(db, user) };
+            return { ok: true, message: `🎉 Chúc mừng! Đã mở khóa Tầng Mây ${nextNum}!`, state: this._state(db, user) };
         }
         if (method === 'POST' && path === '/api/garden/upgrade-pot') {
             const s = db.garden_slots.find(x => x.id === Number(body.slot_id) && x.user_id === uid);
@@ -897,7 +931,7 @@ const LocalBackend = {
                 tu.level = Math.max(1, Number(body.level ?? tu.level));
                 tu.gold = Math.max(0, Number(body.gold ?? tu.gold));
                 tu.diamonds = Math.max(0, Number(body.diamonds ?? tu.diamonds));
-                const nf = Math.max(1, Math.min(Number(cfg.max_floors || 8), Number(body.floors_unlocked ?? tu.floors_unlocked)));
+                const nf = Math.max(1, Math.min(200, Number(body.floors_unlocked ?? tu.floors_unlocked)));
                 for (let fl = tu.floors_unlocked; fl < nf; fl++) {
                     for (let sl = 0; sl < Number(cfg.slots_per_floor || 6); sl++) {
                         db.garden_slots.push({ id: this._id(db), user_id: tu.id, floor_index: fl, slot_index: sl, pot_code: null, pot_level: 0, plant_code: null, planted_at: null, grow_duration: null, watered: 0, has_bug: 0, bug_type: null });

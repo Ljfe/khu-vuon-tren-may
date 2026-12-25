@@ -143,9 +143,11 @@ const AdminUI = {
             bug_spawn_chance: 'Tỉ lệ xuất hiện bọ/bướm (0.0 - 1.0)',
             bug_gold_reward: 'Vàng thưởng khi bắt bọ',
             bug_exp_reward: 'EXP thưởng khi bắt bọ',
-            floor_unlock_base_gold: 'Giá vàng mở tầng mây cơ bản',
-            floor_unlock_gold_step: 'Giá vàng tăng mỗi tầng mới',
+            floor_unlock_base_gold: 'Giá vàng mở tầng mây cơ bản (Tầng <= 8)',
+            floor_unlock_gold_step: 'Giá vàng tăng mỗi tầng (Tầng <= 8)',
+            floor_unlock_growth_rate: 'Hệ số tăng giá mở tầng vô hạn (mặc định 1.35)',
             floor_unlock_level_step: 'Cấp yêu cầu tăng mỗi tầng',
+            level_exp_exponent: 'Hệ số mũ EXP lên cấp vô hạn (mặc định 1.45)',
             warehouse_base_capacity: 'Sức chứa kho khởi đầu',
             warehouse_upgrade_cost: 'Giá vàng nâng cấp kho',
             warehouse_upgrade_step: 'Số ô tăng mỗi lần nâng kho',
@@ -550,7 +552,7 @@ const AdminUI = {
                             <td><input type="number" data-f="level" value="${u.level}" min="1" /></td>
                             <td><input type="number" data-f="gold" value="${u.gold}" min="0" /></td>
                             <td><input type="number" data-f="diamonds" value="${u.diamonds}" min="0" /></td>
-                            <td><input type="number" data-f="floors_unlocked" value="${u.floors_unlocked}" min="1" max="8" /></td>
+                            <td><input type="number" data-f="floors_unlocked" value="${u.floors_unlocked}" min="1" max="200" /></td>
                             <td><input type="checkbox" data-f="is_banned" ${u.is_banned ? 'checked' : ''} ${u.rawUsername === 'admin' ? 'disabled' : ''} style="width:20px;" /></td>
                             <td style="white-space:nowrap;">
                                 <button class="btn-glossy btn-green btn-xs" onclick="AdminUI.saveUser('${u.rowKey}')">💾 Lưu</button>

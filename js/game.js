@@ -198,7 +198,7 @@ const DECOR_CATALOG = [
         code: 'decor_windchime',
         name: 'Chuông Gió Pha Lê Vỏ Sò',
         slot: 'hang_left',
-        img: 'assets/decor/decor_windchime.png?v=202612251924',
+        img: 'assets/decor/decor_windchime.png?v=202612251954',
         price: 300,
         buff: '+5% EXP tầng mây',
         shortBuff: '+5% EXP',
@@ -208,7 +208,7 @@ const DECOR_CATALOG = [
         code: 'decor_lantern',
         name: 'Đèn Lồng Đỏ Viền Vàng',
         slot: 'hang_right',
-        img: 'assets/decor/decor_lantern.png?v=202612251924',
+        img: 'assets/decor/decor_lantern.png?v=202612251954',
         price: 350,
         buff: '+5% Vàng thu hoạch',
         shortBuff: '+5% Vàng',
@@ -218,7 +218,7 @@ const DECOR_CATALOG = [
         code: 'decor_angel',
         name: 'Tượng Thiên Thần Ôm Sao',
         slot: 'edge',
-        img: 'assets/decor/decor_angel.png?v=202612251924',
+        img: 'assets/decor/decor_angel.png?v=202612251954',
         price: 550,
         buff: '-5% Thời gian lớn',
         shortBuff: '-5% Giờ lớn',
@@ -228,7 +228,7 @@ const DECOR_CATALOG = [
         code: 'decor_butterfly',
         name: 'Đàn Bướm Phát Sáng',
         slot: 'fly',
-        img: 'assets/decor/decor_butterfly.png?v=202612251924',
+        img: 'assets/decor/decor_butterfly.png?v=202612251954',
         price: 480,
         buff: '+5% Tỉ lệ Bọ & EXP',
         shortBuff: '+5% Bọ',
@@ -750,22 +750,31 @@ const Game = {
         const slots = isVisiting ? this.visitingFriend.garden_slots : this.state.garden_slots;
         const floorsUnlocked = isVisiting ? this.visitingFriend.owner.floors_unlocked : this.state.user.floors_unlocked;
         const cfg = this.state.config;
-        const maxFloors = Number(cfg.max_floors || 8);
-
         let html = '';
 
-        // Next locked floor card at top (only for own garden)
-        if (!isVisiting && floorsUnlocked < maxFloors) {
-            const reqLvl = 1 + (floorsUnlocked - 1) * Number(cfg.floor_unlock_level_step || 2);
-            const cost = Math.max(300, Number(cfg.floor_unlock_base_gold || 600) + (floorsUnlocked - 2) * Number(cfg.floor_unlock_gold_step || 950));
-            const canUnlock = this.state.user.level >= reqLvl && this.state.user.gold >= cost;
+        // Always render 1 locked floor at the very top (UNLIMITED procedural floors!)
+        if (!isVisiting) {
+            const nextNum = floorsUnlocked + 1;
+            let reqLvl, cost, stones = 0;
+            if (nextNum <= 8) {
+                reqLvl = 1 + (nextNum - 2) * Number(cfg.floor_unlock_level_step || 2);
+                cost = Math.max(300, Number(cfg.floor_unlock_base_gold || 600) + (nextNum - 3) * Number(cfg.floor_unlock_gold_step || 950));
+            } else {
+                const growthRate = Number(cfg.floor_unlock_growth_rate || 1.35);
+                reqLvl = Math.max(1, nextNum * 3);
+                const rawGold = 2000 * Math.pow(growthRate, nextNum - 1);
+                cost = rawGold >= 10000 ? Math.round(rawGold / 1000) * 1000 : Math.round(rawGold / 100) * 100;
+                stones = Math.min(20, Math.max(2, (nextNum - 7) * 2));
+            }
+            const hasStones = stones === 0 || this.getInvQty('special', 'upgrade_stone') >= stones;
+            const canUnlock = this.state.user.level >= reqLvl && this.state.user.gold >= cost && hasStones;
             html += `
             <div class="cloud-floor cloud-floor-locked">
-                ${Sprites.cloudIsland(floorsUnlocked + 1, true)}
-                <h3>☁️ Tầng Mây ${floorsUnlocked + 1} (Đang Khóa)</h3>
-                <p>Mở thêm 6 vị trí đặt chậu mới trên cây đậu thần! Yêu cầu: <strong>Cấp ${reqLvl}</strong> & <strong>🪙 ${cost.toLocaleString('vi-VN')} Vàng</strong></p>
+                ${Sprites.cloudIsland(nextNum, true)}
+                <h3>☁️ Tầng Mây ${nextNum} (Đang Khóa)</h3>
+                <p>Mở thêm 6 vị trí đặt chậu mới trên cây đậu thần! Yêu cầu: <strong>Cấp ${reqLvl}</strong> & <strong>🪙 ${cost.toLocaleString('vi-VN')} Vàng</strong>${stones > 0 ? ` & <strong>✨ ${stones} Đá Sao</strong>` : ''}</p>
                 <button class="btn-glossy ${canUnlock ? 'btn-amber' : 'btn-gray'} btn-sm" onclick="Game.unlockFloor()">
-                    🔓 Mở Khóa Tầng Mây ${floorsUnlocked + 1}
+                    🔓 Mở Khóa Tầng Mây ${nextNum}
                 </button>
             </div>`;
         }
@@ -815,15 +824,28 @@ const Game = {
         const container = document.getElementById('floors-container');
         if (!spine || !container) return;
         const spineW = Math.max(96, spine.getBoundingClientRect().width || 160);
-        const segH = spineW * (280 / 260);
-        const topH = segH;
+        const topH = spineW * (280 / 260);
         const baseH = spineW * (200 / 260);
         const targetH = Math.max(container.scrollHeight, container.getBoundingClientRect().height) + 40;
-        const totalSegs = Math.max(3, Math.ceil((targetH - topH - baseH) / Math.max(80, segH)) + 1);
-        if (this._lastBeanstalkSegs !== totalSegs) {
-            this._lastBeanstalkSegs = totalSegs;
-            spine.innerHTML = Sprites.beanstalkStack(totalSegs);
+        const midH = Math.max(160, Math.round(targetH - topH - baseH));
+        const existingMid = spine.querySelector('.beanstalk-repeat-mid');
+        if (!existingMid) {
+            spine.innerHTML = Sprites.beanstalkStack(midH);
+        } else {
+            existingMid.style.height = `${midH}px`;
         }
+    },
+
+    scrollToTop() {
+        SoundFX.playClick();
+        const vp = document.getElementById('garden-viewport');
+        if (vp) vp.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+
+    scrollToFloor1() {
+        SoundFX.playClick();
+        const vp = document.getElementById('garden-viewport');
+        if (vp) vp.scrollTo({ top: vp.scrollHeight, behavior: 'smooth' });
     },
 
     setupFloorObserver() {
@@ -1007,8 +1029,8 @@ const Game = {
             const res = await API.post('/api/garden/harvest', { slot_id: slotId, harvest_all: false });
             SoundFX.playHarvest();
             this.spawnFloatText(slotId, `✨ +${res.level_info?.exp_gained || 10} EXP`);
-            this.spawnFlyToHUD(slotId, 'assets/ui/icon_exp.png?v=202612251924', 'hud-exp-pill');
-            this.spawnFlyToHUD(slotId, 'assets/ui/icon_gold.png?v=202612251924', 'hud-gold-pill');
+            this.spawnFlyToHUD(slotId, 'assets/ui/icon_exp.png?v=202612251954', 'hud-exp-pill');
+            this.spawnFlyToHUD(slotId, 'assets/ui/icon_gold.png?v=202612251954', 'hud-gold-pill');
             this.applyState(res.state);
             this.toast(res.message);
             if (res.level_info?.leveled_up) {
@@ -1057,8 +1079,8 @@ const Game = {
             readyIds.slice(0, 6).forEach((sid, idx) => {
                 setTimeout(() => {
                     SoundFX.playHarvest();
-                    this.spawnFlyToHUD(sid, 'assets/ui/icon_exp.png?v=202612251924', 'hud-exp-pill');
-                    this.spawnFlyToHUD(sid, 'assets/ui/icon_gold.png?v=202612251924', 'hud-gold-pill');
+                    this.spawnFlyToHUD(sid, 'assets/ui/icon_exp.png?v=202612251954', 'hud-exp-pill');
+                    this.spawnFlyToHUD(sid, 'assets/ui/icon_gold.png?v=202612251954', 'hud-gold-pill');
                 }, idx * 80);
             });
             if (readyIds.length === 0) SoundFX.playHarvest();
@@ -1079,8 +1101,8 @@ const Game = {
             const res = await API.post('/api/garden/catch-bug', { slot_id: slotId });
             SoundFX.playHarvest();
             this.spawnFloatText(slotId, '✨ Bắt sâu thành công!');
-            this.spawnFlyToHUD(slotId, 'assets/ui/icon_gold.png?v=202612251924', 'hud-gold-pill');
-            this.spawnFlyToHUD(slotId, 'assets/ui/icon_exp.png?v=202612251924', 'hud-exp-pill');
+            this.spawnFlyToHUD(slotId, 'assets/ui/icon_gold.png?v=202612251954', 'hud-gold-pill');
+            this.spawnFlyToHUD(slotId, 'assets/ui/icon_exp.png?v=202612251954', 'hud-exp-pill');
             this.applyState(res.state);
             this.toast(res.message);
         } catch (e) {
@@ -1102,7 +1124,7 @@ const Game = {
                 const res = await API.post('/api/garden/catch-bug', { slot_id: s.id });
                 lastState = res.state;
                 this.spawnFloatText(s.id, '🦋 +Vàng & Đá!');
-                this.spawnFlyToHUD(s.id, 'assets/ui/icon_gold.png?v=202612251924', 'hud-gold-pill');
+                this.spawnFlyToHUD(s.id, 'assets/ui/icon_gold.png?v=202612251954', 'hud-gold-pill');
                 caught++;
             } catch (e) {}
         }
@@ -1246,7 +1268,7 @@ const Game = {
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;font-weight:800;color:#6b3b1f;margin:8px 0;">
                     <span>Chi phí: <strong>🪙 ${upGold}</strong></span>
                     <span style="display:inline-flex;align-items:center;gap:4px;">
-                        <img src="assets/ui/item_star_stone.png?v=202612251924" width="22" height="22" alt="Đá" />
+                        <img src="assets/ui/item_star_stone.png?v=202612251954" width="22" height="22" alt="Đá" />
                         <strong>${upStone} Đá Sao</strong> (Có: ${haveStone})
                     </span>
                     <span>• Tỉ lệ: <strong>${baseRate}%</strong></span>
@@ -1254,7 +1276,7 @@ const Game = {
                 <div style="display:flex;flex-wrap:wrap;gap:8px;">
                     <button class="btn-glossy btn-amber btn-sm" onclick="Game.upgradePot(${slotId}, false)">🔨 Nâng Cấp Thường (${baseRate}%)</button>
                     <button class="btn-glossy btn-purple btn-sm" onclick="Game.upgradePot(${slotId}, true)">
-                        <img src="assets/ui/item_magic_dust.png?v=202612251924" width="20" height="20" alt="Bụi phép" />
+                        <img src="assets/ui/item_magic_dust.png?v=202612251954" width="20" height="20" alt="Bụi phép" />
                         Dùng Bụi Phép (+20% • Có: ${haveCharm})
                     </button>
                 </div>
@@ -1956,8 +1978,8 @@ const Game = {
             }
             for (let i = 0; i < 5; i++) {
                 setTimeout(() => {
-                    this.spawnFlyToHUD(0, 'assets/ui/icon_gold.png?v=202612251924', 'hud-gold-pill');
-                    if (i % 2 === 0) this.spawnFlyToHUD(0, 'assets/ui/icon_exp.png?v=202612251924', 'hud-exp-pill');
+                    this.spawnFlyToHUD(0, 'assets/ui/icon_gold.png?v=202612251954', 'hud-gold-pill');
+                    if (i % 2 === 0) this.spawnFlyToHUD(0, 'assets/ui/icon_exp.png?v=202612251954', 'hud-exp-pill');
                 }, i * 95);
             }
         } catch (e) { SoundFX.playError(); this.toast(e.message, 'error'); }
@@ -2031,6 +2053,20 @@ const Game = {
         </div>
 
         <div class="item-card" style="margin-bottom:12px;">
+            <div class="item-card-title">🔑 Đổi Mật Khẩu Tài Khoản (<code>${this.state?.user?.username || ''}</code>)</div>
+            <p class="item-card-sub">Áp dụng cho tất cả tài khoản kể cả <strong>Admin</strong> và tự động đồng bộ mật khẩu mới lên đám mây Firebase.</p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+                <input type="password" id="chg-old-pass" placeholder="Mật khẩu hiện tại"
+                       style="flex:1;min-width:130px;padding:8px 11px;border-radius:14px;border:2px solid #dfb46e;font-weight:800;font-size:13.5px;" />
+                <input type="password" id="chg-new-pass" placeholder="Mật khẩu mới (>= 4 ký tự)"
+                       style="flex:1;min-width:130px;padding:8px 11px;border-radius:14px;border:2px solid #dfb46e;font-weight:800;font-size:13.5px;" />
+                <input type="password" id="chg-confirm-pass" placeholder="Nhập lại mật khẩu mới"
+                       style="flex:1;min-width:130px;padding:8px 11px;border-radius:14px;border:2px solid #dfb46e;font-weight:800;font-size:13.5px;" />
+                <button class="btn-glossy btn-green btn-sm" onclick="Game.changePassword()">🔑 Đổi Mật Khẩu</button>
+            </div>
+        </div>
+
+        <div class="item-card" style="margin-bottom:12px;">
             <div class="item-card-title">🔐 Gắn Tài Khoản & Mật Khẩu cho khu vườn này</div>
             <p class="item-card-sub">Nếu bạn vào bằng <strong>Chơi Ngay</strong>, hãy đặt Tên đăng nhập & Mật khẩu tại đây để đăng nhập trực tiếp trên mọi thiết bị mà không cần nhớ Mã ID!</p>
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
@@ -2074,6 +2110,39 @@ const Game = {
             this.toast('☁️ Đã đồng bộ toàn bộ khu vườn lên Firebase!');
         } else {
             this.toast('Không thể kết nối Firebase lúc này', 'error');
+        }
+    },
+
+    async changePassword() {
+        const oldP = document.getElementById('chg-old-pass')?.value || '';
+        const newP = document.getElementById('chg-new-pass')?.value || '';
+        const confP = document.getElementById('chg-confirm-pass')?.value || '';
+        if (!oldP || !newP) {
+            this.toast('Vui lòng nhập đầy đủ mật khẩu hiện tại và mật khẩu mới!', 'error');
+            return;
+        }
+        if (newP.length < 4) {
+            this.toast('Mật khẩu mới phải có ít nhất 4 ký tự!', 'error');
+            return;
+        }
+        if (newP !== confP) {
+            this.toast('Xác nhận mật khẩu mới không khớp!', 'error');
+            return;
+        }
+        try {
+            const u = this.state?.user;
+            if (window.CloudSync && CloudSync.ready && u?.username) {
+                await CloudSync.changePassword(u.username, oldP, newP, u.display_name, u.role);
+            }
+            await API.post('/api/auth/change-password', { old_password: oldP, new_password: newP });
+            SoundFX.playFanfare();
+            document.getElementById('chg-old-pass').value = '';
+            document.getElementById('chg-new-pass').value = '';
+            document.getElementById('chg-confirm-pass').value = '';
+            this.toast('🔑 Đổi mật khẩu thành công và đã đồng bộ đám mây!');
+        } catch (err) {
+            SoundFX.playError();
+            this.toast(err.message, 'error');
         }
     },
 
@@ -2332,7 +2401,7 @@ const Game = {
             this.patchSlotDOM(target, true);
             SoundFX.playSteal();
             this.spawnFloatText(target.id, `🖐️ +1 ${res.plantName} & +15 EXP!`);
-            this.spawnFlyToHUD(target.id, 'assets/ui/icon_exp.png?v=202612251924', 'hud-exp-pill');
+            this.spawnFlyToHUD(target.id, 'assets/ui/icon_exp.png?v=202612251954', 'hud-exp-pill');
             this.toast(`😈 Hái trộm thành công +1 ${res.plantName} vào Kho & +15 EXP!`);
             API.post('/api/friends/steal-reward', { plant_code: res.plantCode, exp: res.exp }).then(rew => {
                 if (rew?.state) {
@@ -2364,8 +2433,8 @@ const Game = {
             this.updateVisitBanner();
             SoundFX.playWater();
             this.spawnFloatText(target.id, '💧 -15% giờ • +20🪙');
-            this.spawnFlyToHUD(target.id, 'assets/ui/icon_gold.png?v=202612251924', 'hud-gold-pill');
-            this.spawnFlyToHUD(target.id, 'assets/ui/icon_exp.png?v=202612251924', 'hud-exp-pill');
+            this.spawnFlyToHUD(target.id, 'assets/ui/icon_gold.png?v=202612251954', 'hud-gold-pill');
+            this.spawnFlyToHUD(target.id, 'assets/ui/icon_exp.png?v=202612251954', 'hud-exp-pill');
             this.toast(`💧 Đã tưới nước hộ ${this.visitingFriend.owner.display_name}! Nhận +20🪙 & +10 EXP!`);
             API.post('/api/friends/coop-reward', { gold: res.gold, exp: res.exp, drop_stone: false }).then(rew => {
                 if (rew?.state) {
@@ -2396,8 +2465,8 @@ const Game = {
             this.updateVisitBanner();
             SoundFX.playHarvest();
             this.spawnFloatText(target.id, res.dropStone ? '🥅 +30🪙 & +1 Đá Sao!' : '🥅 +30🪙 & +15 EXP!');
-            this.spawnFlyToHUD(target.id, 'assets/ui/icon_gold.png?v=202612251924', 'hud-gold-pill');
-            this.spawnFlyToHUD(target.id, 'assets/ui/icon_exp.png?v=202612251924', 'hud-exp-pill');
+            this.spawnFlyToHUD(target.id, 'assets/ui/icon_gold.png?v=202612251954', 'hud-gold-pill');
+            this.spawnFlyToHUD(target.id, 'assets/ui/icon_exp.png?v=202612251954', 'hud-exp-pill');
             this.toast(`🥅 Bắt sâu hộ thành công! Nhận +30🪙, +15 EXP${res.dropStone ? ' & +1 Đá Sao!' : '!'}`);
             API.post('/api/friends/coop-reward', { gold: res.gold, exp: res.exp, drop_stone: res.dropStone }).then(rew => {
                 if (rew?.state) {

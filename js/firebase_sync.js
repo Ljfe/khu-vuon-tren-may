@@ -530,7 +530,7 @@ const CloudSync = {
         if (payload.level !== undefined) patch.level = Math.max(1, Number(payload.level));
         if (payload.gold !== undefined) patch.gold = Math.max(0, Number(payload.gold));
         if (payload.diamonds !== undefined) patch.diamonds = Math.max(0, Number(payload.diamonds));
-        if (payload.floors_unlocked !== undefined) patch.floors_unlocked = Math.max(1, Math.min(8, Number(payload.floors_unlocked)));
+        if (payload.floors_unlocked !== undefined) patch.floors_unlocked = Math.max(1, Number(payload.floors_unlocked));
         if (payload.is_banned !== undefined) patch.is_banned = !!payload.is_banned;
 
         await update(ref(rtdb, `gardens/${gid}`), patch);
@@ -765,6 +765,39 @@ const CloudSync = {
         if (!rtdb) throw new Error("Chưa kết nối Firebase");
         const u = String(username || "").trim().toLowerCase();
         await remove(ref(rtdb, `pending_accounts/${u}`));
+        return { ok: true };
+    },
+
+    // Change password for ANY account (including admin!) in Firebase (/accounts/<username>)
+    async changePassword(username, oldPassword, newPassword, displayName = "", role = "player") {
+        if (!rtdb) return { ok: true, localOnly: true };
+        const u = String(username || "").trim().toLowerCase();
+        const oldP = String(oldPassword || "");
+        const newP = String(newPassword || "");
+        if (!u) throw new Error("Không xác định được tên tài khoản!");
+        if (newP.length < 4) throw new Error("Mật khẩu mới phải có ít nhất 4 ký tự!");
+
+        const accRef = ref(rtdb, `accounts/${u}`);
+        const snap = await get(accRef);
+        const gid = this.getOrCreateGardenId(u);
+        if (snap.exists()) {
+            const acc = snap.val();
+            const expected = await this._sha256(`${acc.salt}:${oldP}`);
+            if (expected !== acc.hash) {
+                throw new Error("Mật khẩu hiện tại không đúng!");
+            }
+        }
+        const newSalt = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+        const newHash = await this._sha256(`${newSalt}:${newP}`);
+        await set(accRef, {
+            username: u,
+            salt: newSalt,
+            hash: newHash,
+            gardenId: snap.exists() ? (snap.val().gardenId || gid) : gid,
+            displayName: displayName || (snap.exists() ? snap.val().displayName : u),
+            role: (u === "admin" || role === "admin") ? "admin" : "player",
+            updatedAt: Date.now()
+        });
         return { ok: true };
     }
 };
