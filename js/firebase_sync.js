@@ -51,6 +51,15 @@ const CloudSync = {
     _isApplyingRemote: false,
 
     getOrCreateGardenId(username = "") {
+        const uNorm = String(username || "").trim().toLowerCase();
+        // Pin canonical Level-10 Admin garden ID so no device can ever spawn duplicate admin gardens
+        if (uNorm === "admin") {
+            const gid = "LB42D7";
+            this.gardenId = gid;
+            localStorage.setItem("kvtm_garden_id", gid);
+            localStorage.setItem("kvtm_gid_admin", gid);
+            return gid;
+        }
         const perUserKey = username ? `kvtm_gid_${username}` : "kvtm_garden_id";
         let gid = localStorage.getItem(perUserKey) || (!username ? localStorage.getItem("kvtm_garden_id") : "") || "";
         if (!gid || gid.length !== 6) {

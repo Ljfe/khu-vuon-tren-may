@@ -2,22 +2,22 @@
 const Sprites = {
     // 2.5D Hand-Painted Fairytale Cloud Island Platform
     cloudIsland(floorNum, isLocked = false) {
-        return `<img src="assets/sprites/cloud_island.png?v=202612251802" alt="Tầng Mây ${floorNum}" class="cloud-island-img ${isLocked ? 'locked' : ''}" draggable="false" />`;
+        return `<img src="assets/sprites/cloud_island.png?v=202612251814" alt="Tầng Mây ${floorNum}" class="cloud-island-img ${isLocked ? 'locked' : ''}" draggable="false" />`;
     },
 
     // 2.5D Hand-Painted Seamless Giant Beanstalk (Top + Seamless Tileable Segments + Base)
     beanstalkStack(segmentCount = 4) {
-        let html = `<img src="assets/sprites/beanstalk_top.png?v=202612251802" alt="" class="beanstalk-piece beanstalk-top-piece" draggable="false" />`;
+        let html = `<img src="assets/sprites/beanstalk_top.png?v=202612251814" alt="" class="beanstalk-piece beanstalk-top-piece" draggable="false" />`;
         for (let i = 0; i < segmentCount; i++) {
-            html += `<img src="assets/sprites/beanstalk_segment.png?v=202612251802" alt="" class="beanstalk-piece beanstalk-seg-piece" draggable="false" />`;
+            html += `<img src="assets/sprites/beanstalk_segment.png?v=202612251814" alt="" class="beanstalk-piece beanstalk-seg-piece" draggable="false" />`;
         }
-        html += `<img src="assets/sprites/beanstalk_base.png?v=202612251802" alt="" class="beanstalk-piece beanstalk-base-piece" draggable="false" />`;
+        html += `<img src="assets/sprites/beanstalk_base.png?v=202612251814" alt="" class="beanstalk-piece beanstalk-base-piece" draggable="false" />`;
         return html;
     },
 
     // 2.5D Hand-Painted Floating Royal Airship
     floatingAirship() {
-        return `<img src="assets/sprites/airship_balloon.png?v=202612251802" alt="Khinh Khí Cầu Hoàng Gia" class="floating-airship-img" draggable="false" />`;
+        return `<img src="assets/sprites/airship_balloon.png?v=202612251814" alt="Khinh Khí Cầu Hoàng Gia" class="floating-airship-img" draggable="false" />`;
     },
 
     getPotElement(potObj) {
@@ -188,7 +188,7 @@ const Sprites = {
 
         return `
         <div class="${fxClass}" style="width:${size}px;height:${Math.round(size * 0.92)}px;">
-            <img src="assets/sprites/${asset.src}?v=202612251802" alt="${potObj?.name || 'Chậu'}"
+            <img src="assets/sprites/${asset.src}?v=202612251814" alt="${potObj?.name || 'Chậu'}"
                  class="sprite-pot-img"
                  style="${asset.filter ? `filter:${asset.filter};` : ''}"
                  loading="lazy" decoding="async" draggable="false" />
@@ -252,7 +252,7 @@ const Sprites = {
             const scales = [0.64, 0.72, 0.86];
             const sways = ['', 'sway-slow', 'sway-med'];
             const dim = Math.round(size * scales[stage]);
-            return `<div class="plant-stage-wrap ${sways[stage]}" style="width:${dim}px;height:${dim}px;"><img src="assets/sprites/${src}?v=202612251802" alt="${plantObj?.name || 'Cây'}" class="sprite-plant-img" loading="lazy" decoding="async" draggable="false" /></div>`;
+            return `<div class="plant-stage-wrap ${sways[stage]}" style="width:${dim}px;height:${dim}px;"><img src="assets/sprites/${src}?v=202612251814" alt="${plantObj?.name || 'Cây'}" class="sprite-plant-img" loading="lazy" decoding="async" draggable="false" /></div>`;
         }
 
         // Stage 3 (Giai đoạn 4 — Nở rộ / Chín mọng): 2.5D Hand-Painted Sprite + Effects!
@@ -263,7 +263,7 @@ const Sprites = {
         const isFrost = code === 'snowdrop' || code === 'blue_rose' || code === 'snow_lotus';
         return `
         <div class="bloom-fx-wrap ${isLegend ? 'bloom-legend' : ''} ${isFrost ? 'bloom-frost' : ''}" style="width:${size}px;height:${size}px;">
-            <img src="assets/sprites/${asset.src}?v=202612251802" alt="${plantObj?.name || 'Hoa'}"
+            <img src="assets/sprites/${asset.src}?v=202612251814" alt="${plantObj?.name || 'Hoa'}"
                  class="sprite-plant-img sway-bloom"
                  style="${asset.filter ? `filter:${asset.filter};` : ''}"
                  loading="lazy" decoding="async" draggable="false" />
@@ -283,7 +283,7 @@ const Sprites = {
         const src = isBeetle ? 'bug_beetle.png' : 'bug_caterpillar.png';
         return `
         <div class="bug-sprite-wrap" style="width:${size}px;height:${size}px;">
-            <img src="assets/sprites/${src}?v=202612251802" alt="Sâu Bọ" class="bug-sprite-img" draggable="false" />
+            <img src="assets/sprites/${src}?v=202612251814" alt="Sâu Bọ" class="bug-sprite-img" draggable="false" />
             <span class="bug-alert-dot">!</span>
         </div>`;
     },
@@ -321,7 +321,7 @@ const Sprites = {
         };
         const p = palettes[avatarCode] || palettes.red_riding;
         if (avatarCode === 'airship') {
-            return `<img src="assets/sprites/airship_balloon.png?v=202612251802" width="${size}" height="${size}" style="object-fit:contain;" alt="Khinh Khí Cầu" />`;
+            return `<img src="assets/sprites/airship_balloon.png?v=202612251814" width="${size}" height="${size}" style="object-fit:contain;" alt="Khinh Khí Cầu" />`;
         }
         return `
         <svg viewBox="0 0 64 64" width="${size}" height="${size}">
@@ -359,10 +359,10 @@ const Sprites = {
             return `<svg viewBox="0 0 64 64" width="${size}" height="${size}"><rect x="16" y="18" width="32" height="36" rx="8" fill="#4ade80" stroke="#14532d" stroke-width="2.5"/><path d="M22 18 L26 10 L38 10 L42 18 Z" fill="#fde047" stroke="#14532d" stroke-width="2"/><path d="M32 28 L35 35 L42 35 L36 39 L38 46 L32 42 L26 46 L28 39 L22 35 L29 35 Z" fill="#fffbeb"/></svg>`;
         }
         if (code === 'upgrade_stone') {
-            return `<img src="assets/ui/item_star_stone.png?v=202612251802" width="${size}" height="${size}" style="object-fit:contain;" alt="Đá Nâng Cấp" />`;
+            return `<img src="assets/ui/item_star_stone.png?v=202612251814" width="${size}" height="${size}" style="object-fit:contain;" alt="Đá Nâng Cấp" />`;
         }
         if (code === 'lucky_charm') {
-            return `<img src="assets/ui/item_magic_dust.png?v=202612251802" width="${size}" height="${size}" style="object-fit:contain;" alt="Bụi Phép May Mắn" />`;
+            return `<img src="assets/ui/item_magic_dust.png?v=202612251814" width="${size}" height="${size}" style="object-fit:contain;" alt="Bụi Phép May Mắn" />`;
         }
         return `<span style="font-size:${Math.round(size * 0.7)}px">✨</span>`;
     }
