@@ -832,6 +832,50 @@ const CloudSync = {
             updatedAt: Date.now()
         });
         return { ok: true };
+    },
+
+    // Admin: Grant any item (pot/crop/product/special) or currency (gold/diamonds) directly to a player's Firebase garden + send gift notification!
+    async adminGrantGift(gardenId, itemType, itemCode, quantity, itemLabel = "") {
+        if (!rtdb || !gardenId) throw new Error("Chưa kết nối Firebase hoặc thiếu Mã Vườn");
+        const gid = String(gardenId).trim().toUpperCase();
+        const qty = Math.max(1, Number(quantity || 1));
+        const gRef = ref(rtdb, `gardens/${gid}`);
+        const snap = await get(gRef);
+        if (!snap.exists()) throw new Error(`Không tìm thấy khu vườn #${gid} trên Firebase!`);
+        const data = snap.val();
+        const nowMs = Date.now();
+        const logs = Array.isArray(data.visitLog) ? data.visitLog.slice(-9) : [];
+        const label = itemLabel || itemCode;
+        logs.push({
+            fromId: "ADMIN",
+            fromName: "👑 Quản Trị Viên",
+            action: `đã gửi tặng bạn x${qty.toLocaleString()} ${label}! 🎁`,
+            at: nowMs
+        });
+
+        if (itemType === "currency") {
+            const newGold = (Number(data.gold) || 0) + (itemCode === "gold" ? qty : 0);
+            const newDiamonds = (Number(data.diamonds) || 0) + (itemCode === "diamonds" ? qty : 0);
+            const patch = { gold: newGold, diamonds: newDiamonds, visitLog: logs, updatedAt: nowMs };
+            await Promise.all([
+                update(gRef, patch),
+                update(ref(rtdb, `garden_index/${gid}`), { gold: newGold, diamonds: newDiamonds, updatedAt: nowMs })
+            ]);
+            if (this._gardenCache[gid]) Object.assign(this._gardenCache[gid], patch);
+            return { ok: true, gold: newGold, diamonds: newDiamonds };
+        }
+
+        const inv = Array.isArray(data.inventory) ? data.inventory.map(x => ({ ...x })) : Object.values(data.inventory || {}).map(x => ({ ...x }));
+        const existing = inv.find(x => x && x.item_type === itemType && x.item_code === itemCode);
+        if (existing) {
+            existing.quantity = (Number(existing.quantity) || 0) + qty;
+        } else {
+            inv.push({ item_type: itemType, item_code: itemCode, quantity: qty });
+        }
+        const patch = { inventory: inv, visitLog: logs, updatedAt: nowMs };
+        await update(gRef, patch);
+        if (this._gardenCache[gid]) Object.assign(this._gardenCache[gid], patch);
+        return { ok: true };
     }
 };
 
