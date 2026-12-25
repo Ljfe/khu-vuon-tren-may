@@ -23,7 +23,32 @@ const LocalBackend = {
     loadDB() {
         try {
             const raw = localStorage.getItem(this.STORAGE_KEY);
-            if (raw) return JSON.parse(raw);
+            if (raw) {
+                const db = JSON.parse(raw);
+                // Auto-merge newly added catalog pots (e.g. 6 Star Pots) & balanced Zodiac stats into existing saves!
+                const def = window.KVTM_DEFAULT_DATA;
+                if (def && Array.isArray(def.pots) && Array.isArray(db.pots)) {
+                    const existing = new Map(db.pots.map(p => [p.code, p]));
+                    let dirty = false;
+                    for (const dp of def.pots) {
+                        if (!existing.has(dp.code)) {
+                            db.pots.push(JSON.parse(JSON.stringify(dp)));
+                            dirty = true;
+                        } else if (dp.code.startsWith('zodiac_')) {
+                            const ep = existing.get(dp.code);
+                            if (ep.speed_bonus !== dp.speed_bonus || ep.gold_bonus !== dp.gold_bonus || ep.exp_bonus !== dp.exp_bonus) {
+                                ep.speed_bonus = dp.speed_bonus;
+                                ep.gold_bonus = dp.gold_bonus;
+                                ep.exp_bonus = dp.exp_bonus;
+                                ep.description = dp.description;
+                                dirty = true;
+                            }
+                        }
+                    }
+                    if (dirty) this.saveDB(db);
+                }
+                return db;
+            }
         } catch (e) {}
         const def = window.KVTM_DEFAULT_DATA || { config: {}, plants: [], pots: [], machines: [], recipes: [] };
         const db = {
@@ -512,6 +537,41 @@ const LocalBackend = {
             const ok = Math.random() * 100 <= rate;
             if (ok) s.pot_level = cur + 1;
             return { ok: true, success: ok, message: ok ? `Nâng cấp thành công! Chậu đã lên +${cur + 1} ✨` : `Cường hóa thất bại (${rate}%). Chậu giữ nguyên +${cur}.`, state: this._state(db, user) };
+        }
+
+        // Progressive Pot Crafting: Basic Pot -> Star Pot -> Zodiac Pot!
+        if (method === 'POST' && path === '/api/pots/craft') {
+            const targetCode = String(body.target_code || '');
+            const pot = db.pots.find(p => p.code === targetCode);
+            if (!pot) fail('Không tìm thấy công thức chậu này!');
+            const isStar = targetCode.startsWith('star_');
+            const isZodiac = targetCode.startsWith('zodiac_');
+            if (!isStar && !isZodiac) fail('Chậu này không thuộc hệ thống ghép Sao / Hoàng Đạo!');
+
+            const basicPool = ['terracotta', 'bronze', 'ceramic_red', 'silver', 'cloud_blue', 'granite', 'agate'];
+            const starPool = ['star_shooting', 'star_evening', 'star_morning', 'star_venus', 'star_comet', 'star_bright'];
+            const matPool = isStar ? basicPool : starPool;
+            const goldCost = isStar ? Math.round((pot.price_gold || 1500) * 0.5) : 1800;
+            const stoneCost = isStar ? 2 : 3;
+
+            const chosenMat = (body.material_pot && matPool.includes(body.material_pot) && this._getInv(db, uid, 'pot', body.material_pot) > 0)
+                ? body.material_pot
+                : matPool.find(c => this._getInv(db, uid, 'pot', c) > 0);
+            if (!chosenMat) {
+                fail(isStar
+                    ? 'Cần ít nhất 1 Chậu Cơ Bản (Đất/Đồng/Gốm/Bạc...) trong Kho để ghép Chậu Sao!'
+                    : 'Cần ít nhất 1 Chậu Sao trong Kho để tiến hóa thành Chậu Hoàng Đạo!');
+            }
+            if (user.gold < goldCost) fail(`Cần ${goldCost.toLocaleString()} Vàng để ghép ${pot.name}!`);
+            if (this._getInv(db, uid, 'special', 'upgrade_stone') < stoneCost) fail(`Cần ${stoneCost} Đá Sao (kiếm từ Bắt sâu, Đơn hàng, Vòng quay)!`);
+
+            user.gold -= goldCost;
+            this._addInv(db, uid, 'pot', chosenMat, -1);
+            this._addInv(db, uid, 'special', 'upgrade_stone', -stoneCost);
+            this._addInv(db, uid, 'pot', targetCode, 1);
+            this._addExp(db, user, isZodiac ? 80 : 40);
+            this.saveDB(db);
+            return { ok: true, message: `✨ Ghép thành công ${pot.name}! Chậu đã vào Kho Chứa.`, state: this._state(db, user) };
         }
 
         // Shop & Warehouse

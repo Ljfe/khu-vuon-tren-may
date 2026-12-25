@@ -663,6 +663,96 @@ window.KVTM_DEFAULT_DATA = {
       "description": "Tạc từ kim cương tinh khiết, tỏa hào quang lấp lánh rực rỡ khắp tầng mây."
     },
     {
+      "code": "star_shooting",
+      "name": "Chậu Sao Băng",
+      "tier": "star",
+      "color": "#1e3a8a",
+      "accent": "#fde047",
+      "unlock_level": 3,
+      "price_gold": 1200,
+      "price_diamonds": 0,
+      "speed_bonus": 15,
+      "exp_bonus": 10,
+      "gold_bonus": 10,
+      "bug_bonus": 12,
+      "description": "Bộ Chậu Sao — Chạm khắc sao băng vàng kéo đuôi lấp lánh! (-15% thời gian, +10% Vàng)"
+    },
+    {
+      "code": "star_evening",
+      "name": "Chậu Sao Hôm",
+      "tier": "star",
+      "color": "#7e22ce",
+      "accent": "#f472b6",
+      "unlock_level": 4,
+      "price_gold": 1500,
+      "price_diamonds": 0,
+      "speed_bonus": 16,
+      "exp_bonus": 11,
+      "gold_bonus": 10,
+      "bug_bonus": 13,
+      "description": "Bộ Chậu Sao — Thân tím hoàng hôn đính ngôi sao pha lê hồng tím! (-16% thời gian, +10% Vàng)"
+    },
+    {
+      "code": "star_morning",
+      "name": "Chậu Sao Mai",
+      "tier": "star",
+      "color": "#0d9488",
+      "accent": "#fde047",
+      "unlock_level": 4,
+      "price_gold": 1800,
+      "price_diamonds": 0,
+      "speed_bonus": 18,
+      "exp_bonus": 12,
+      "gold_bonus": 10,
+      "bug_bonus": 14,
+      "description": "Bộ Chậu Sao — Thân xanh ngọc bình minh chạm ngôi sao vàng rạng rỡ! (-18% thời gian, +10% Vàng)"
+    },
+    {
+      "code": "star_venus",
+      "name": "Chậu Sao Kim",
+      "tier": "star",
+      "color": "#eab308",
+      "accent": "#fef08a",
+      "unlock_level": 5,
+      "price_gold": 2200,
+      "price_diamonds": 0,
+      "speed_bonus": 19,
+      "exp_bonus": 13,
+      "gold_bonus": 10,
+      "bug_bonus": 15,
+      "description": "Bộ Chậu Sao — Thân vàng ánh kim đính đá quý lấp lánh! (-19% thời gian, +10% Vàng)"
+    },
+    {
+      "code": "star_comet",
+      "name": "Chậu Sao Chổi",
+      "tier": "star",
+      "color": "#0284c7",
+      "accent": "#7dd3fc",
+      "unlock_level": 5,
+      "price_gold": 2500,
+      "price_diamonds": 0,
+      "speed_bonus": 20,
+      "exp_bonus": 14,
+      "gold_bonus": 10,
+      "bug_bonus": 15,
+      "description": "Bộ Chậu Sao — Thân xanh băng giá chạm sao chổi rực sáng! (-20% thời gian, +10% Vàng)"
+    },
+    {
+      "code": "star_bright",
+      "name": "Chậu Sao Sáng",
+      "tier": "star",
+      "color": "#e2e8f0",
+      "accent": "#f9a8d4",
+      "unlock_level": 6,
+      "price_gold": 3000,
+      "price_diamonds": 0,
+      "speed_bonus": 22,
+      "exp_bonus": 15,
+      "gold_bonus": 10,
+      "bug_bonus": 16,
+      "description": "Bộ Chậu Sao — Thân trắng ngọc trai tỏa hào quang cầu vồng rực rỡ! (-22% thời gian, +10% Vàng)"
+    },
+    {
       "code": "zodiac_aries",
       "name": "Chậu Bạch Dương",
       "tier": "zodiac",
@@ -671,11 +761,11 @@ window.KVTM_DEFAULT_DATA = {
       "unlock_level": 3,
       "price_gold": 1400,
       "price_diamonds": 0,
-      "speed_bonus": 26,
-      "exp_bonus": 24,
-      "gold_bonus": 22,
+      "speed_bonus": 25,
+      "exp_bonus": 20,
+      "gold_bonus": 20,
       "bug_bonus": 15,
-      "description": "Cung Bạch Dương (♈) — Ngọn lửa tiên phong giúp cây lớn siêu nhanh."
+      "description": "Cung Bạch Dương (♈) — Ngọn lửa tiên phong giúp cây lớn siêu nhanh (+30% chống hái trộm!)"
     },
     {
       "code": "zodiac_taurus",
@@ -686,11 +776,11 @@ window.KVTM_DEFAULT_DATA = {
       "unlock_level": 3,
       "price_gold": 1450,
       "price_diamonds": 0,
-      "speed_bonus": 22,
-      "exp_bonus": 24,
-      "gold_bonus": 32,
+      "speed_bonus": 26,
+      "exp_bonus": 20,
+      "gold_bonus": 20,
       "bug_bonus": 15,
-      "description": "Cung Kim Ngưu (♉) — Biểu tượng trù phú, tăng mạnh Vàng thu hoạch."
+      "description": "Cung Kim Ngưu (♉) — Biểu tượng trù phú, tăng mạnh Vàng thu hoạch (+30% chống hái trộm!)"
     },
     {
       "code": "zodiac_gemini",
@@ -701,11 +791,11 @@ window.KVTM_DEFAULT_DATA = {
       "unlock_level": 4,
       "price_gold": 1550,
       "price_diamonds": 0,
-      "speed_bonus": 25,
-      "exp_bonus": 28,
-      "gold_bonus": 24,
+      "speed_bonus": 27,
+      "exp_bonus": 20,
+      "gold_bonus": 20,
       "bug_bonus": 20,
-      "description": "Cung Song Tử (♊) — Linh hoạt biến hóa, gọi bướm thần kéo về vườn."
+      "description": "Cung Song Tử (♊) — Linh hoạt biến hóa, gọi bướm thần kéo về vườn (+30% chống hái trộm!)"
     },
     {
       "code": "zodiac_cancer",
@@ -716,11 +806,11 @@ window.KVTM_DEFAULT_DATA = {
       "unlock_level": 4,
       "price_gold": 1600,
       "price_diamonds": 0,
-      "speed_bonus": 24,
-      "exp_bonus": 30,
-      "gold_bonus": 25,
+      "speed_bonus": 28,
+      "exp_bonus": 20,
+      "gold_bonus": 20,
       "bug_bonus": 18,
-      "description": "Cung Cự Giải (♋) — Ánh trăng dịu êm nuôi dưỡng hoa nở rộ."
+      "description": "Cung Cự Giải (♋) — Ánh trăng dịu êm nuôi dưỡng hoa nở rộ (+30% chống hái trộm!)"
     },
     {
       "code": "zodiac_leo",
@@ -731,11 +821,11 @@ window.KVTM_DEFAULT_DATA = {
       "unlock_level": 5,
       "price_gold": 1850,
       "price_diamonds": 0,
-      "speed_bonus": 30,
-      "exp_bonus": 34,
-      "gold_bonus": 34,
+      "speed_bonus": 29,
+      "exp_bonus": 20,
+      "gold_bonus": 20,
       "bug_bonus": 20,
-      "description": "Cung Sư Tử (♌) — Uy quyền mặt trời, tỏa hào quang hoàng gia rực rỡ."
+      "description": "Cung Sư Tử (♌) — Uy quyền mặt trời, tỏa hào quang hoàng gia rực rỡ (+30% chống hái trộm!)"
     },
     {
       "code": "zodiac_virgo",
@@ -746,11 +836,11 @@ window.KVTM_DEFAULT_DATA = {
       "unlock_level": 5,
       "price_gold": 1800,
       "price_diamonds": 0,
-      "speed_bonus": 28,
-      "exp_bonus": 35,
-      "gold_bonus": 28,
+      "speed_bonus": 30,
+      "exp_bonus": 20,
+      "gold_bonus": 20,
       "bug_bonus": 22,
-      "description": "Cung Xử Nữ (♍) — Tinh tế thuần khiết, tối ưu kinh nghiệm thu hoạch."
+      "description": "Cung Xử Nữ (♍) — Tinh tế thuần khiết, tối ưu kinh nghiệm thu hoạch (+30% chống hái trộm!)"
     },
     {
       "code": "zodiac_libra",
@@ -761,11 +851,11 @@ window.KVTM_DEFAULT_DATA = {
       "unlock_level": 5,
       "price_gold": 1900,
       "price_diamonds": 0,
-      "speed_bonus": 29,
-      "exp_bonus": 32,
-      "gold_bonus": 32,
+      "speed_bonus": 31,
+      "exp_bonus": 20,
+      "gold_bonus": 20,
       "bug_bonus": 22,
-      "description": "Cung Thiên Bình (♎) — Cân bằng hoàn hảo mọi chỉ số cho khu vườn."
+      "description": "Cung Thiên Bình (♎) — Cân bằng hoàn hảo mọi chỉ số cho khu vườn (+30% chống hái trộm!)"
     },
     {
       "code": "zodiac_scorpio",
@@ -777,10 +867,10 @@ window.KVTM_DEFAULT_DATA = {
       "price_gold": 2100,
       "price_diamonds": 0,
       "speed_bonus": 32,
-      "exp_bonus": 36,
-      "gold_bonus": 32,
+      "exp_bonus": 20,
+      "gold_bonus": 20,
       "bug_bonus": 26,
-      "description": "Cung Bọ Cạp (♏) — Huyền bí mạnh mẽ, thu hút bọ hiếm cực cao."
+      "description": "Cung Bọ Cạp (♏) — Huyền bí mạnh mẽ, thu hút bọ hiếm cực cao (+30% chống hái trộm!)"
     },
     {
       "code": "zodiac_sagittarius",
@@ -791,11 +881,11 @@ window.KVTM_DEFAULT_DATA = {
       "unlock_level": 6,
       "price_gold": 2150,
       "price_diamonds": 0,
-      "speed_bonus": 35,
-      "exp_bonus": 34,
-      "gold_bonus": 30,
+      "speed_bonus": 33,
+      "exp_bonus": 20,
+      "gold_bonus": 20,
       "bug_bonus": 22,
-      "description": "Cung Nhân Mã (♐) — Mũi tên tốc độ rút ngắn mạnh thời gian trồng."
+      "description": "Cung Nhân Mã (♐) — Mũi tên tốc độ rút ngắn mạnh thời gian trồng (+30% chống hái trộm!)"
     },
     {
       "code": "zodiac_capricorn",
@@ -806,11 +896,11 @@ window.KVTM_DEFAULT_DATA = {
       "unlock_level": 6,
       "price_gold": 2200,
       "price_diamonds": 0,
-      "speed_bonus": 30,
-      "exp_bonus": 36,
-      "gold_bonus": 38,
+      "speed_bonus": 34,
+      "exp_bonus": 20,
+      "gold_bonus": 20,
       "bug_bonus": 20,
-      "description": "Cung Ma Kết (♑) — Bền bỉ thịnh vượng, sinh lời vàng vượt trội."
+      "description": "Cung Ma Kết (♑) — Bền bỉ thịnh vượng, sinh lời vàng vượt trội (+30% chống hái trộm!)"
     },
     {
       "code": "zodiac_aquarius",
@@ -821,11 +911,11 @@ window.KVTM_DEFAULT_DATA = {
       "unlock_level": 7,
       "price_gold": 0,
       "price_diamonds": 14,
-      "speed_bonus": 36,
-      "exp_bonus": 40,
-      "gold_bonus": 35,
+      "speed_bonus": 34,
+      "exp_bonus": 20,
+      "gold_bonus": 20,
       "bug_bonus": 28,
-      "description": "Cung Bảo Bình (♒) — Dòng nước phép thuật tưới mát cả tầng mây."
+      "description": "Cung Bảo Bình (♒) — Dòng nước phép thuật tưới mát cả tầng mây (+30% chống hái trộm!)"
     },
     {
       "code": "zodiac_pisces",
@@ -836,11 +926,11 @@ window.KVTM_DEFAULT_DATA = {
       "unlock_level": 7,
       "price_gold": 0,
       "price_diamonds": 15,
-      "speed_bonus": 36,
-      "exp_bonus": 44,
-      "gold_bonus": 36,
+      "speed_bonus": 35,
+      "exp_bonus": 20,
+      "gold_bonus": 20,
       "bug_bonus": 28,
-      "description": "Cung Song Ngư (♓) — Mộng mơ cổ tích với hào quang sao biển lung linh."
+      "description": "Cung Song Ngư (♓) — Mộng mơ cổ tích với hào quang sao biển lung linh (+30% chống hái trộm!)"
     },
     {
       "code": "fest_reindeer",

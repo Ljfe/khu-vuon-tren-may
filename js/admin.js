@@ -287,6 +287,7 @@ const AdminUI = {
                             <option value="common">Common (Cơ bản)</option>
                             <option value="uncommon">Uncommon</option>
                             <option value="rare">Rare (Đá quý)</option>
+                            <option value="star">Star (Bộ Chậu Sao)</option>
                             <option value="epic">Epic</option>
                             <option value="zodiac">Zodiac (Hoàng Đạo)</option>
                             <option value="festival">Festival (Lễ Hội)</option>

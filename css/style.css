@@ -49,7 +49,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 .auth-screen {
     position: fixed;
     inset: 0;
-    background: url('../assets/login_banner.jpg?v=202612251837') center/cover no-repeat;
+    background: url('../assets/login_banner.jpg?v=202612251852') center/cover no-repeat;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -324,7 +324,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     inset: 0;
     width: 100vw;
     height: 100vh;
-    background: url('../assets/sky_bg.png?v=202612251837') center/cover no-repeat;
+    background: url('../assets/sky_bg.png?v=202612251852') center/cover no-repeat;
     z-index: 0;
     overflow: hidden;
 }
@@ -2185,6 +2185,146 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     0% { opacity: 0; transform: translate(-50%, 8px) scale(0.75); }
     20% { opacity: 1; transform: translate(-50%, -14px) scale(1.12); }
     100% { opacity: 0; transform: translate(-50%, -68px) scale(0.95); }
+}
+
+/* ================= 3-SHELF POT COLLECTION LIBRARY ================= */
+.pot-collection-banner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 14px;
+    margin-bottom: 12px;
+    border-radius: 16px;
+    background: linear-gradient(180deg, #b45309, #78350f);
+    border: 2.5px solid #fcd34d;
+    color: #fffbeb;
+    box-shadow: 0 5px 0 #451a03, inset 0 2px 0 rgba(255,255,255,0.25);
+}
+.pot-shelf-box {
+    background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+    border: 2.5px solid #d97706;
+    border-radius: 18px;
+    padding: 10px 10px 0;
+    margin-bottom: 14px;
+    box-shadow: 0 6px 16px rgba(120, 53, 15, 0.16);
+    overflow: hidden;
+}
+.pot-shelf-header {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-bottom: 8px;
+    padding: 0 4px;
+}
+.pot-shelf-title {
+    font-family: var(--font-display);
+    font-size: 15.5px;
+    font-weight: 900;
+    color: #78350f;
+}
+.pot-shelf-sub {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #92400e;
+}
+.pot-shelf-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 8px;
+    padding: 4px 2px 10px;
+}
+.pot-shelf-slot {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 8px 4px 6px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.85);
+    border: 2px solid #fde68a;
+    transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+.pot-shelf-slot.owned {
+    border-color: #f59e0b;
+    box-shadow: 0 3px 10px rgba(245, 158, 11, 0.22);
+}
+.pot-shelf-slot:hover {
+    transform: translateY(-3px);
+}
+.pot-shelf-slot.locked {
+    background: rgba(241, 245, 249, 0.78);
+    border-color: #cbd5e1;
+}
+.pot-shelf-slot.locked .sprite-pot-img {
+    filter: brightness(0) opacity(0.32) !important;
+}
+.pot-shelf-slot.locked .pot-vfx-overlay,
+.pot-shelf-slot.locked .pot-zodiac-badge {
+    display: none;
+}
+.shelf-qty-badge {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    background: linear-gradient(180deg, #4ade80, #15803d);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 900;
+    padding: 1px 6px;
+    border-radius: 999px;
+    border: 1.5px solid #fff;
+    z-index: 3;
+}
+.shelf-lock-badge {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    font-size: 12px;
+    opacity: 0.75;
+    z-index: 3;
+}
+.shelf-pot-art {
+    height: 62px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.shelf-pot-name {
+    font-family: var(--font-display);
+    font-size: 11.5px;
+    font-weight: 800;
+    color: #451a03;
+    margin-top: 2px;
+    line-height: 1.2;
+}
+.shelf-pot-stats {
+    font-size: 9.5px;
+    font-weight: 800;
+    color: #0f766e;
+    margin: 2px 0 5px;
+    line-height: 1.2;
+}
+.shelf-craft-btn {
+    width: 100%;
+    font-size: 10px !important;
+    padding: 3px 4px !important;
+    min-height: 24px !important;
+}
+.pot-shelf-plank {
+    height: 12px;
+    margin: 0 -10px;
+    background: linear-gradient(180deg, #d97706 0%, #92400e 65%, #78350f 100%);
+    border-top: 2px solid #fde68a;
+    box-shadow: inset 0 -2px 4px rgba(0, 0, 0, 0.25);
+}
+@media (max-width: 820px) {
+    .pot-shelf-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px;
+    }
 }
 
 /* ================= RESPONSIVE (TABLET & MOBILE-FIRST 430x932 / 390x844) ================= */
