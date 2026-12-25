@@ -45,6 +45,24 @@ const LocalBackend = {
                             }
                         }
                     }
+                    if (Array.isArray(def.plants) && Array.isArray(db.plants)) {
+                        const exPl = new Map(db.plants.map(p => [p.code, p]));
+                        for (const dp of def.plants) {
+                            if (!exPl.has(dp.code)) {
+                                db.plants.push(JSON.parse(JSON.stringify(dp)));
+                                dirty = true;
+                            }
+                        }
+                    }
+                    if (Array.isArray(def.recipes) && Array.isArray(db.recipes)) {
+                        const exR = new Map(db.recipes.map(r => [r.code, r]));
+                        for (const dr of def.recipes) {
+                            if (!exR.has(dr.code)) {
+                                db.recipes.push(JSON.parse(JSON.stringify(dr)));
+                                dirty = true;
+                            }
+                        }
+                    }
                     if (dirty) this.saveDB(db);
                 }
                 return db;
