@@ -49,7 +49,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 .auth-screen {
     position: fixed;
     inset: 0;
-    background: url('../assets/login_banner.jpg?v=202612252003') center/cover no-repeat;
+    background: url('../assets/login_banner.jpg?v=202612252009') center/cover no-repeat;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -324,7 +324,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     inset: 0;
     width: 100vw;
     height: 100vh;
-    background: url('../assets/sky_bg.png?v=202612252003') center/cover no-repeat;
+    background: url('../assets/sky_bg.png?v=202612252009') center/cover no-repeat;
     z-index: 0;
     overflow: hidden;
 }
@@ -2187,6 +2187,26 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     100% { opacity: 0; transform: translate(-50%, -68px) scale(0.95); }
 }
 
+/* ================= UNIFIED 2.5D GOLD ICON (.gold-icon) ================= */
+.gold-icon {
+    width: 1.2em;
+    height: 1.2em;
+    min-width: 18px;
+    min-height: 18px;
+    object-fit: contain;
+    vertical-align: middle;
+    display: inline-block;
+    margin-right: 3px;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+}
+.shelf-pot-stats .gold-icon,
+.shelf-craft-btn .gold-icon,
+.seed-chip-price .gold-icon {
+    min-width: 14px;
+    min-height: 14px;
+    margin-right: 2px;
+}
+
 /* ================= INFINITE BEANSTALK & QUICK SCROLL NAV ================= */
 .garden-viewport {
     -webkit-overflow-scrolling: touch;
@@ -2201,7 +2221,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 }
 .beanstalk-repeat-mid {
     width: 100%;
-    background-image: url('../assets/sprites/beanstalk_segment.png?v=202612252003');
+    background-image: url('../assets/sprites/beanstalk_segment.png?v=202612252009');
     background-repeat: repeat-y;
     background-size: 100% auto;
     background-position: top center;
