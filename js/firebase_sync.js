@@ -442,6 +442,11 @@ const CloudSync = {
                 }
             }
 
+            // Sync Monthly Attendance (UTC+7 Vietnam) in real time across iPhone & PC!
+            if (typeof Game !== "undefined" && typeof Game.onAttendanceUpdate === "function") {
+                Game.onAttendanceUpdate(this.normalizeAttendance(data.attendance));
+            }
+
             // Sync received Mystery Blind Bags to owner's HUD inbox immediately
             const rawBags = data.blindBags || {};
             const bags = Object.values(rawBags).filter(b => b && b.id).sort((a, b) => (a.sentAt || 0) - (b.sentAt || 0));
@@ -1269,6 +1274,124 @@ const CloudSync = {
         } catch (e) {
             console.warn("Firebase online toggle warn:", e);
         }
+    },
+
+    // ================= MONTHLY ATTENDANCE CALENDAR (Asia/Ho_Chi_Minh UTC+7 • Firebase Authoritative) =================
+    getVietnamDateParts(dateObj = new Date()) {
+        let y, m, d;
+        try {
+            const parts = new Intl.DateTimeFormat("en-CA", {
+                timeZone: "Asia/Ho_Chi_Minh",
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit"
+            }).formatToParts(dateObj);
+            y = Number(parts.find(p => p.type === "year")?.value);
+            m = Number(parts.find(p => p.type === "month")?.value);
+            d = Number(parts.find(p => p.type === "day")?.value);
+        } catch {
+            const vn = new Date(dateObj.getTime() + 7 * 3600 * 1000);
+            y = vn.getUTCFullYear();
+            m = vn.getUTCMonth() + 1;
+            d = vn.getUTCDate();
+        }
+        const mm = String(m).padStart(2, "0");
+        const dd = String(d).padStart(2, "0");
+        const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+        // Monday = 0 .. Sunday = 6
+        const jsDow = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+        const firstWeekdayMon0 = (jsDow + 6) % 7;
+        return {
+            year: y,
+            month: m,
+            day: d,
+            monthStr: `${y}-${mm}`,
+            monthDisplay: `${mm}/${y}`,
+            dateStr: `${y}-${mm}-${dd}`,
+            daysInMonth,
+            firstWeekdayMon0
+        };
+    },
+
+    normalizeAttendance(raw) {
+        const vp = this.getVietnamDateParts();
+        if (!raw || raw.currentMonth !== vp.monthStr) {
+            return {
+                currentMonth: vp.monthStr,
+                checkedDays: [],
+                claimed26Bonus: false,
+                lastCheckedDate: ""
+            };
+        }
+        const daysRaw = Array.isArray(raw.checkedDays) ? raw.checkedDays : Object.values(raw.checkedDays || {});
+        const checkedDays = [...new Set(daysRaw.map(Number).filter(n => Number.isInteger(n) && n >= 1 && n <= vp.daysInMonth))].sort((a, b) => a - b);
+        return {
+            currentMonth: vp.monthStr,
+            checkedDays,
+            claimed26Bonus: Boolean(raw.claimed26Bonus),
+            lastCheckedDate: String(raw.lastCheckedDate || "")
+        };
+    },
+
+    async fetchAttendance(gid) {
+        const g = String(gid || this.gardenId || "").trim().toUpperCase();
+        if (!rtdb || !g) return this.normalizeAttendance(null);
+        try {
+            const snap = await get(ref(rtdb, `gardens/${g}/attendance`));
+            return this.normalizeAttendance(snap.exists() ? snap.val() : null);
+        } catch (e) {
+            console.warn("fetchAttendance warn:", e);
+            return this.normalizeAttendance(null);
+        }
+    },
+
+    // Authoritative Firebase check-in (blocks double check-in between iPhone & PC, auto-sends 1 Blind Bag to Mailbox at 26 days!)
+    async checkInToday(gid) {
+        const g = String(gid || this.gardenId || "").trim().toUpperCase();
+        if (!rtdb || !g) throw new Error("Chưa kết nối Firebase!");
+        const vp = this.getVietnamDateParts();
+        const attRef = ref(rtdb, `gardens/${g}/attendance`);
+        const snap = await get(attRef);
+        const att = this.normalizeAttendance(snap.exists() ? snap.val() : null);
+
+        if (att.checkedDays.includes(vp.day) || att.lastCheckedDate === vp.dateStr) {
+            throw new Error("Hôm nay bạn đã điểm danh rồi! Hãy quay lại vào ngày mai nhé.");
+        }
+
+        att.checkedDays = [...new Set([...att.checkedDays, vp.day])].sort((a, b) => a - b);
+        att.lastCheckedDate = vp.dateStr;
+
+        let milestone26Awarded = false;
+        if (att.checkedDays.length >= 26 && !att.claimed26Bonus) {
+            att.claimed26Bonus = true;
+            milestone26Awarded = true;
+        }
+
+        await set(attRef, att);
+
+        if (milestone26Awarded) {
+            const bagId = "bb26_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+            const bagObj = {
+                id: bagId,
+                fromId: "ATTENDANCE_26",
+                fromName: `🗓️ Mốc 26 Ngày Công (${vp.monthDisplay})`,
+                sentAt: Date.now()
+            };
+            await Promise.all([
+                update(ref(rtdb, `gardens/${g}`), { [`blindBags/${bagId}`]: bagObj }),
+                this.sendMail(g, {
+                    sender: "🗓️ Hệ Thống Điểm Danh",
+                    title: `🎉 Chúc Mừng Đạt 26 Ngày Công Tháng ${vp.monthDisplay}!`,
+                    message: "Bạn đã điểm danh cực kỳ chăm chỉ đạt mốc 26 ngày công trong tháng! Tặng ngay 1 Túi Mù bí ẩn!",
+                    itemType: "blind_bag",
+                    itemId: bagId,
+                    itemName: "Túi Mù Bí Ẩn",
+                    amount: 1
+                })
+            ]);
+        }
+
+        return { ok: true, attendance: att, milestone26Awarded };
     },
 
     // ================= FIREBASE MAILBOX SYSTEM (mailboxes/{gardenId}/{mailId}) =================
