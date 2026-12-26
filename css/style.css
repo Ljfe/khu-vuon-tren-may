@@ -49,7 +49,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 .auth-screen {
     position: fixed;
     inset: 0;
-    background: url('../assets/login_banner.jpg?v=202612260913') center/cover no-repeat;
+    background: url('../assets/login_banner.jpg?v=202612261029') center/cover no-repeat;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -326,7 +326,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     inset: 0;
     width: 100vw;
     height: 100vh;
-    background: url('../assets/sky_bg.png?v=202612260913') center/cover no-repeat;
+    background: url('../assets/sky_bg.png?v=202612261029') center/cover no-repeat;
     z-index: 0;
     overflow: hidden;
 }
@@ -2210,6 +2210,359 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     max-width: 240px;
 }
 
+/* ================= MYSTERY BLIND BAG GIFTING & UNBOXING ================= */
+.blindbag-inbox-btn {
+    position: fixed;
+    left: clamp(8px, 1.4vw, 18px);
+    bottom: calc(108px + env(safe-area-inset-bottom, 0px));
+    z-index: 26;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 6px 10px 5px;
+    border-radius: 18px;
+    border: 2.5px solid #fef08a;
+    background: linear-gradient(180deg, rgba(168, 85, 247, 0.94), rgba(107, 33, 168, 0.96));
+    box-shadow: 0 5px 0 #581c87, 0 0 18px rgba(250, 204, 21, 0.7);
+    cursor: pointer;
+    animation: blindBagIdleShake 2.2s ease-in-out infinite;
+}
+.blindbag-inbox-btn:hover { transform: scale(1.08); }
+.bb-float-img {
+    width: 44px;
+    height: 44px;
+    object-fit: contain;
+    filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.4));
+}
+.bb-float-lbl {
+    font-family: var(--font-display);
+    font-size: 10.5px;
+    font-weight: 900;
+    color: #fef08a;
+    text-shadow: 0 1px 2px rgba(45, 10, 80, 0.85);
+    white-space: nowrap;
+}
+@keyframes blindBagIdleShake {
+    0%, 70%, 100% { transform: rotate(0deg) scale(1); }
+    76% { transform: rotate(-7deg) scale(1.06); }
+    82% { transform: rotate(7deg) scale(1.06); }
+    88% { transform: rotate(-5deg) scale(1.04); }
+    94% { transform: rotate(5deg) scale(1.04); }
+}
+@media (max-width: 600px) {
+    .blindbag-inbox-btn {
+        left: 6px;
+        bottom: calc(174px + env(safe-area-inset-bottom, 0px));
+        padding: 4px 7px;
+    }
+    .bb-float-img { width: 34px; height: 34px; }
+    .bb-float-lbl { font-size: 9px; }
+}
+
+.blindbag-modal-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 12px;
+    padding: 6px 4px;
+}
+.blindbag-hero-glow {
+    position: relative;
+    width: 138px;
+    height: 138px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(254, 240, 138, 0.9) 0%, rgba(192, 132, 252, 0.42) 55%, rgba(192, 132, 252, 0) 75%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.blindbag-hero-img {
+    width: 112px;
+    height: 112px;
+    object-fit: contain;
+    filter: drop-shadow(0 8px 14px rgba(88, 28, 135, 0.38));
+}
+.blindbag-hero-glow.unboxing-shake {
+    animation: blindBagViolentShake 0.18s linear infinite, blindBagFlashGlow 1.5s ease-in forwards;
+}
+@keyframes blindBagViolentShake {
+    0% { transform: translate(0, 0) rotate(0deg) scale(1.04); }
+    25% { transform: translate(-7px, -4px) rotate(-11deg) scale(1.1); }
+    50% { transform: translate(7px, 3px) rotate(11deg) scale(1.12); }
+    75% { transform: translate(-6px, 4px) rotate(-9deg) scale(1.08); }
+    100% { transform: translate(0, 0) rotate(0deg) scale(1.04); }
+}
+@keyframes blindBagFlashGlow {
+    0% { filter: brightness(1); }
+    75% { filter: brightness(1.35) drop-shadow(0 0 24px #fde047); }
+    100% { filter: brightness(2.4) drop-shadow(0 0 42px #ffffff); transform: scale(1.28); }
+}
+.blindbag-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 19px;
+    font-weight: 900;
+    color: #6b21a8;
+}
+.blindbag-desc {
+    margin: 0;
+    max-width: 390px;
+    padding: 10px 14px;
+    border-radius: 16px;
+    background: linear-gradient(180deg, #faf5ff, #f3e8ff);
+    border: 2px dashed #c084fc;
+    font-size: 13.5px;
+    font-weight: 800;
+    line-height: 1.45;
+    color: #581c87;
+}
+.blindbag-sender-tag {
+    padding: 5px 14px;
+    border-radius: 999px;
+    background: #fef3c7;
+    border: 2px solid #f59e0b;
+    font-size: 13px;
+    font-weight: 800;
+    color: #78350f;
+}
+.blindbag-quota-pill {
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 800;
+}
+.blindbag-quota-pill.has-free {
+    background: #dcfce7;
+    border: 2px solid #22c55e;
+    color: #166534;
+}
+.blindbag-quota-pill.used-up {
+    background: #f1f5f9;
+    border: 2px solid #cbd5e1;
+    color: #64748b;
+}
+.blindbag-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    width: 100%;
+    margin-top: 4px;
+}
+.blindbag-reveal-card {
+    width: min(100%, 340px);
+    padding: 16px 14px;
+    border-radius: 22px;
+    border: 3px solid #f59e0b;
+    background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+    box-shadow: 0 10px 26px rgba(180, 83, 9, 0.25);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    animation: modalPopIn 0.34s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+.blindbag-reveal-card.rarity-legendary {
+    border-color: #eab308;
+    background: linear-gradient(180deg, #fefce8 0%, #fde047 100%);
+    box-shadow: 0 0 28px rgba(250, 204, 21, 0.7), 0 10px 26px rgba(180, 83, 9, 0.32);
+}
+.blindbag-reveal-card.rarity-rare {
+    border-color: #a855f7;
+    background: linear-gradient(180deg, #faf5ff 0%, #e9d5ff 100%);
+}
+.bb-rarity-badge {
+    padding: 3px 12px;
+    border-radius: 999px;
+    font-family: var(--font-display);
+    font-size: 12px;
+    font-weight: 900;
+    color: #fff;
+    background: #64748b;
+}
+.bb-rarity-badge.rarity-good { background: linear-gradient(180deg, #4ade80, #16a34a); }
+.bb-rarity-badge.rarity-rare { background: linear-gradient(180deg, #c084fc, #7e22ce); }
+.bb-rarity-badge.rarity-legendary { background: linear-gradient(180deg, #f59e0b, #b91c1c); }
+.bb-prize-art {
+    min-height: 86px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.bb-prize-img {
+    width: 78px;
+    height: 78px;
+    object-fit: contain;
+    filter: drop-shadow(0 5px 10px rgba(0, 0, 0, 0.28));
+}
+.bb-prize-name {
+    font-family: var(--font-display);
+    font-size: 19px;
+    font-weight: 900;
+    color: #78350f;
+}
+.bb-prize-sub {
+    font-size: 12px;
+    font-weight: 800;
+    color: #15803d;
+}
+
+/* ================= 12 ZODIAC CHIBI GUARD PETS ON CLOUDS ================= */
+.decor-section-title {
+    font-family: var(--font-display);
+    font-size: 15px;
+    font-weight: 900;
+    color: #78350f;
+    padding: 5px 12px;
+    margin-bottom: 9px;
+    border-radius: 12px;
+    background: linear-gradient(90deg, #fef3c7, rgba(254, 243, 199, 0.25));
+    border-left: 4px solid #f59e0b;
+}
+.pet-sound-chip {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 800;
+    color: #9333ea;
+    background: #f3e8ff;
+    padding: 0 6px;
+    border-radius: 999px;
+    margin-left: 3px;
+}
+.tag-guard-pet {
+    background: linear-gradient(180deg, #fef08a, #fde047);
+    color: #7c2d12;
+    border: 1px solid #f59e0b;
+    font-weight: 900;
+}
+/* 2-Layer Smooth 60fps GPU Pet Patrol (.pet-mover horizontal + .pet-sprite-flip & .pet-sprite hop!) */
+.cloud-pet-lane {
+    position: absolute;
+    left: 3.5%;
+    right: 3.5%;
+    bottom: 8px;
+    height: 50px;
+    z-index: 6;
+    pointer-events: none;
+    overflow: visible;
+}
+.pet-mover {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    animation: petWalkLinear 18s linear infinite;
+    will-change: transform;
+}
+.pet-actor {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 48px;
+    height: 48px;
+    pointer-events: auto;
+    cursor: pointer;
+}
+.pet-sprite-flip {
+    width: 100%;
+    height: 100%;
+    will-change: transform;
+}
+/* Default facing RIGHT (rat, tiger, dragon, horse, monkey, dog): 0-50% walk right = scaleX(1), 50-100% walk left = scaleX(-1) */
+.cloud-pet-lane[data-facing="right"] .pet-sprite-flip {
+    animation: petFlipRight 18s steps(1, end) infinite;
+}
+/* Default facing LEFT (buffalo, cat, snake, goat, rooster, pig): 0-50% walk right = scaleX(-1), 50-100% walk left = scaleX(1) */
+.cloud-pet-lane[data-facing="left"] .pet-sprite-flip {
+    animation: petFlipLeft 18s steps(1, end) infinite;
+}
+.pet-sprite {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+    animation: petFootstepHop 0.4s ease-in-out infinite;
+    will-change: transform;
+}
+.pet-actor.pet-happy-jump .pet-sprite {
+    animation: petHappyJump 0.65s cubic-bezier(0.2, 1.5, 0.4, 1) !important;
+}
+.pet-speech-bubble {
+    position: absolute;
+    bottom: 52px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: 195px;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.25;
+    padding: 4px 10px;
+    border-radius: 14px;
+    background: #fffbeb;
+    border: 2px solid #f59e0b;
+    color: #78350f;
+    font-family: var(--font-display);
+    font-size: 11px;
+    font-weight: 900;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.22);
+    z-index: 20;
+    pointer-events: none;
+}
+.pet-speech-bubble.alert-bubble {
+    background: linear-gradient(180deg, #fef2f2, #fee2e2);
+    border-color: #ef4444;
+    color: #b91c1c;
+    font-size: 12px;
+    box-shadow: 0 4px 14px rgba(220, 38, 38, 0.35);
+}
+@keyframes petWalkLinear {
+    0%   { transform: translate3d(0%, 0, 0); }
+    50%  { transform: translate3d(88%, 0, 0); }
+    100% { transform: translate3d(0%, 0, 0); }
+}
+@keyframes petFlipRight {
+    0%, 49.99%  { transform: scaleX(1); }
+    50%, 100%   { transform: scaleX(-1); }
+}
+@keyframes petFlipLeft {
+    0%, 49.99%  { transform: scaleX(-1); }
+    50%, 100%   { transform: scaleX(1); }
+}
+@keyframes petFootstepHop {
+    0%, 100% { transform: translate3d(0, 0, 0); }
+    50%      { transform: translate3d(0, -4px, 0); }
+}
+@keyframes petHappyJump {
+    0%   { transform: translate3d(0, 0, 0) scale(1); }
+    35%  { transform: translate3d(0, -18px, 0) scale(1.18); }
+    70%  { transform: translate3d(0, -6px, 0) scale(1.06); }
+    100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+@media (max-width: 600px) {
+    .cloud-pet-lane {
+        bottom: 4px;
+        height: 40px;
+    }
+    .pet-actor {
+        width: 38px;
+        height: 38px;
+    }
+    @keyframes petWalkLinear {
+        0%   { transform: translate3d(0%, 0, 0); }
+        50%  { transform: translate3d(84%, 0, 0); }
+        100% { transform: translate3d(0%, 0, 0); }
+    }
+    .pet-speech-bubble {
+        bottom: 42px;
+        font-size: 10px;
+        padding: 3px 7px;
+    }
+}
+
 /* ================= ADMIN OVERLAY ================= */
 .admin-overlay {
     position: fixed;
@@ -2772,7 +3125,7 @@ body.battery-saver .bloom-fx-wrap {
 }
 .beanstalk-repeat-mid {
     width: 100%;
-    background-image: url('../assets/sprites/beanstalk_segment.png?v=202612260913');
+    background-image: url('../assets/sprites/beanstalk_segment.png?v=202612261029');
     background-repeat: repeat-y;
     background-size: 100% auto;
     background-position: top center;

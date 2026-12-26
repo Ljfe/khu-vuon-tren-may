@@ -55,6 +55,196 @@ const CloudSync = {
     _lastPushedAt: 0,
     _lastAppliedRemoteAt: 0,
     _bugGuardUntil: 0,
+    _sessionOwned: false,
+    _sessionEvicted: false,
+    _activeRemoteSessionId: "",
+    _heartbeatTimer: null,
+    _unsubSession: null,
+
+    getSessionId() {
+        let sid = sessionStorage.getItem("kvtm_session_id");
+        if (!sid) {
+            sid = "ses_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);
+            sessionStorage.setItem("kvtm_session_id", sid);
+        }
+        return sid;
+    },
+
+    getDeviceLabel() {
+        const ua = navigator.userAgent || "";
+        if (/iPhone|iPad|iPod/i.test(ua)) return "iPhone / iPad";
+        if (/Android/i.test(ua)) return "Android";
+        return "Máy tính (PC)";
+    },
+
+    // Check if another device/tab currently holds an active session for this garden
+    async checkActiveSession(gid) {
+        if (!rtdb || !gid) return { conflict: false, session: null };
+        const mySid = this.getSessionId();
+        try {
+            const snap = await get(ref(rtdb, `gardens/${gid}/activeSession`));
+            if (!snap.exists()) return { conflict: false, session: null };
+            const sess = snap.val() || {};
+            const otherSid = String(sess.sessionId || "");
+            if (!otherSid || otherSid === mySid) return { conflict: false, session: sess };
+            if (sess.loggedOut === true) return { conflict: false, session: sess };
+            const ageMs = Date.now() - Number(sess.lastPing || 0);
+            // Active if heartbeat pinged within 60s OR session was never explicitly logged out (within 24h)
+            const isActive = ageMs < 60000 || (!sess.loggedOut && ageMs < 86400000);
+            return { conflict: isActive, session: sess };
+        } catch (e) {
+            console.warn("checkActiveSession warn:", e);
+            return { conflict: false, session: null };
+        }
+    },
+
+    // Step A & C: Send forceSaveRequestId to old device, wait up to 2.5s for savedAck, then claim session!
+    async requestForceSaveAndClaim(gid) {
+        if (!rtdb || !gid) return false;
+        const mySid = this.getSessionId();
+        const reqId = "fs_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6);
+        const sessRef = ref(rtdb, `gardens/${gid}/activeSession`);
+        const ackRef = ref(rtdb, `gardens/${gid}/activeSession/savedAck`);
+
+        // Send force-save signal to the old device
+        try {
+            await update(sessRef, { forceSaveRequestId: reqId });
+        } catch (e) {
+            console.warn("forceSaveRequest write warn:", e);
+        }
+
+        // Wait up to 2.5 seconds for old device to finish emergency save & write savedAck === reqId
+        await new Promise((resolve) => {
+            let done = false;
+            const finish = () => {
+                if (done) return;
+                done = true;
+                clearTimeout(timer);
+                off(ackRef, "value", cb);
+                resolve();
+            };
+            const cb = (snap) => {
+                if (snap.exists() && snap.val() === reqId) finish();
+            };
+            const timer = setTimeout(finish, 2500);
+            onValue(ackRef, cb);
+        });
+
+        // Claim ownership of activeSession for this device
+        return this.claimActiveSession(gid);
+    },
+
+    async claimActiveSession(gid) {
+        if (!rtdb || !gid) return false;
+        const mySid = this.getSessionId();
+        this._sessionOwned = true;
+        this._sessionEvicted = false;
+        this._activeRemoteSessionId = mySid;
+        try {
+            await set(ref(rtdb, `gardens/${gid}/activeSession`), {
+                sessionId: mySid,
+                deviceLabel: this.getDeviceLabel(),
+                lastPing: Date.now(),
+                loggedOut: false,
+                forceSaveRequestId: null,
+                savedAck: null
+            });
+            return true;
+        } catch (e) {
+            console.warn("claimActiveSession warn:", e);
+            return false;
+        }
+    },
+
+    // Start 20-second Heartbeat (pauses automatically when document.hidden === true)
+    startSessionHeartbeat(gid) {
+        this.stopSessionHeartbeat();
+        if (!rtdb || !gid) return;
+        const mySid = this.getSessionId();
+        this._heartbeatTimer = setInterval(() => {
+            if (document.hidden || !this._sessionOwned || this._sessionEvicted) return;
+            update(ref(rtdb, `gardens/${gid}/activeSession`), {
+                lastPing: Date.now(),
+                sessionId: mySid,
+                loggedOut: false
+            }).catch(() => {});
+        }, 20000);
+    },
+
+    stopSessionHeartbeat() {
+        if (this._heartbeatTimer) {
+            clearInterval(this._heartbeatTimer);
+            this._heartbeatTimer = null;
+        }
+    },
+
+    // Step B: Listen on activeSession so old device immediately emergency-saves & evicts when taken over!
+    listenActiveSession(gid, onEvicted) {
+        this.stopSessionListener();
+        if (!rtdb || !gid) return;
+        const mySid = this.getSessionId();
+        const sessRef = ref(rtdb, `gardens/${gid}/activeSession`);
+        const cb = async (snap) => {
+            if (!snap.exists() || !this._sessionOwned || this._sessionEvicted) return;
+            const sess = snap.val() || {};
+            this._activeRemoteSessionId = String(sess.sessionId || "");
+            const forceReq = sess.forceSaveRequestId;
+            const stolenByOther = sess.sessionId && sess.sessionId !== mySid;
+            if ((forceReq && sess.savedAck !== forceReq) || stolenByOther) {
+                // Immediately lock out all normal auto-saves on this old device!
+                this._sessionOwned = false;
+                this._sessionEvicted = true;
+                clearTimeout(this._pushTimer);
+                this._pushTimer = null;
+                this.stopSessionHeartbeat();
+                this.stopSessionListener();
+
+                // Emergency save current progress BEFORE acknowledging!
+                try {
+                    if (typeof Game !== "undefined" && Game.state) {
+                        await this.pushNow(Game.state, true);
+                    }
+                    if (forceReq) {
+                        await update(sessRef, { savedAck: forceReq });
+                    }
+                } catch (e) {
+                    console.warn("Emergency save warn:", e);
+                }
+
+                if (typeof onEvicted === "function") {
+                    onEvicted(sess.deviceLabel || "thiết bị khác");
+                }
+            }
+        };
+        onValue(sessRef, cb);
+        this._unsubSession = () => off(sessRef, "value", cb);
+    },
+
+    stopSessionListener() {
+        if (this._unsubSession) {
+            this._unsubSession();
+            this._unsubSession = null;
+        }
+    },
+
+    async releaseSessionOnLogout(gid) {
+        this.stopSessionHeartbeat();
+        this.stopSessionListener();
+        const mySid = this.getSessionId();
+        const wasOwned = this._sessionOwned;
+        this._sessionOwned = false;
+        this._sessionEvicted = false;
+        if (!rtdb || !gid || !wasOwned) return;
+        try {
+            const sessRef = ref(rtdb, `gardens/${gid}/activeSession`);
+            const snap = await get(sessRef);
+            if (snap.exists() && snap.val()?.sessionId === mySid) {
+                await update(sessRef, { loggedOut: true, lastPing: Date.now() });
+            }
+        } catch (e) {
+            console.warn("releaseSessionOnLogout warn:", e);
+        }
+    },
 
     getLastSyncAt(gid) {
         if (!gid) return 0;
@@ -164,9 +354,10 @@ const CloudSync = {
         };
     },
 
-    // Debounced 500ms batch push to Firebase Realtime Database (prevents request storms during Water All / Harvest All / Catch All!)
+    // Debounced 500ms batch push to Firebase Realtime Database (STRICT single-session ownership guard!)
     schedulePush(state) {
         if (!rtdb || !state || !state.user || this._isApplyingRemote || !this._initialSyncDone) return;
+        if (!this._sessionOwned || this._sessionEvicted) return;
         clearTimeout(this._pushTimer);
         this._pushTimer = setTimeout(() => this.pushNow(state), 500);
     },
@@ -188,8 +379,14 @@ const CloudSync = {
         };
     },
 
-    async pushNow(state) {
+    async pushNow(state, forceEmergency = false) {
         if (!rtdb || !state || !state.user) return false;
+        // Absolute anti-overwrite rule: refuse writes if this tab does not own activeSession!
+        if (!forceEmergency && (!this._sessionOwned || this._sessionEvicted)) return false;
+        if (!forceEmergency && this._activeRemoteSessionId && this._activeRemoteSessionId !== this.getSessionId()) {
+            this._sessionOwned = false;
+            return false;
+        }
         clearTimeout(this._pushTimer);
         this._pushTimer = null;
         const snap = this.buildSnapshot(state);
@@ -212,7 +409,7 @@ const CloudSync = {
 
     // Immediately flush pending debounced push (e.g. when user switches apps or locks phone)
     async flushPendingPush(state) {
-        if (this._pushTimer && state && state.user && this._initialSyncDone && !this._isApplyingRemote) {
+        if (this._pushTimer && state && state.user && this._initialSyncDone && !this._isApplyingRemote && this._sessionOwned && !this._sessionEvicted) {
             clearTimeout(this._pushTimer);
             this._pushTimer = null;
             await this.pushNow(state);
@@ -241,6 +438,13 @@ const CloudSync = {
                     }
                     if (typeof SoundFX !== "undefined") SoundFX.playCoin();
                 }
+            }
+
+            // Sync received Mystery Blind Bags to owner's HUD inbox immediately
+            const rawBags = data.blindBags || {};
+            const bags = Object.values(rawBags).filter(b => b && b.id).sort((a, b) => (a.sentAt || 0) - (b.sentAt || 0));
+            if (typeof Game !== "undefined" && typeof Game.onBlindBagsUpdate === "function") {
+                Game.onBlindBagsUpdate(bags, data.blindBagLastSentDate || "");
             }
 
             // If another device or friend modified slots (watered or caught bug), reflect immediately!
@@ -415,6 +619,96 @@ const CloudSync = {
         return n;
     },
 
+    // Local YYYY-MM-DD (resets at 00:00 local time)
+    _localTodayStr() {
+        const d = new Date();
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, "0");
+        const day = String(d.getDate()).padStart(2, "0");
+        return `${y}-${m}-${day}`;
+    },
+
+    // Daily Mystery Blind Bag quota: 1 free gift per day per player
+    getBlindBagRemainingToday(cloudSentDate = "") {
+        const td = this._localTodayStr();
+        const localDate = localStorage.getItem(`kvtm_blindbag_sent_${this.gardenId}`) || "";
+        if (cloudSentDate && cloudSentDate === td) {
+            localStorage.setItem(`kvtm_blindbag_sent_${this.gardenId}`, td);
+            return 0;
+        }
+        return (localDate === td) ? 0 : 1;
+    },
+
+    async sendBlindBag(friendGid, fromName) {
+        if (!rtdb) throw new Error("Chưa kết nối Firebase");
+        const targetGid = String(friendGid || "").trim().toUpperCase();
+        const myGid = this.gardenId;
+        if (!targetGid || targetGid === myGid) throw new Error("Không thể tự tặng Túi Mù cho chính mình!");
+        const td = this._localTodayStr();
+
+        // Check both localStorage and Firebase sender date so multi-device cannot bypass 1/1 daily limit
+        if (this.getBlindBagRemainingToday() <= 0) {
+            throw new Error("Hôm nay bạn đã dùng hết lượt tặng Túi Mù miễn phí (0/1)! Hãy quay lại sau 00:00 nhé.");
+        }
+        try {
+            const mySentSnap = await get(ref(rtdb, `gardens/${myGid}/blindBagLastSentDate`));
+            if (mySentSnap.exists() && mySentSnap.val() === td) {
+                localStorage.setItem(`kvtm_blindbag_sent_${myGid}`, td);
+                throw new Error("Hôm nay bạn đã dùng hết lượt tặng Túi Mù miễn phí (0/1)!");
+            }
+        } catch (err) {
+            if (err.message && err.message.includes("0/1")) throw err;
+        }
+
+        const bagId = "bb_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+        const senderName = fromName || "Bạn Bè";
+        const bagObj = {
+            id: bagId,
+            fromId: myGid,
+            fromName: senderName,
+            sentAt: Date.now()
+        };
+
+        const gRef = ref(rtdb, `gardens/${targetGid}`);
+        let data = this._gardenCache[targetGid];
+        if (!data) {
+            const snap = await get(gRef);
+            if (!snap.exists()) throw new Error("Khu vườn bạn bè không còn tồn tại!");
+            data = snap.val();
+        }
+        const logs = Array.isArray(data.visitLog) ? data.visitLog.slice(-9) : [];
+        logs.push({
+            fromId: myGid,
+            fromName: senderName,
+            action: "tặng bạn 1 Túi Mù bí ẩn! 🎁",
+            at: Date.now()
+        });
+        data.visitLog = logs;
+
+        await Promise.all([
+            update(gRef, {
+                [`blindBags/${bagId}`]: bagObj,
+                visitLog: logs
+            }),
+            update(ref(rtdb, `gardens/${myGid}`), {
+                blindBagLastSentDate: td
+            })
+        ]);
+        localStorage.setItem(`kvtm_blindbag_sent_${myGid}`, td);
+        return { ok: true, bagId, remaining: 0 };
+    },
+
+    async claimBlindBag(bagId) {
+        if (!rtdb || !this.gardenId || !bagId) return false;
+        try {
+            await remove(ref(rtdb, `gardens/${this.gardenId}/blindBags/${bagId}`));
+            return true;
+        } catch (e) {
+            console.warn("claimBlindBag warn:", e);
+            return false;
+        }
+    },
+
     // Co-op Action 3: Steal 1 unit of a blooming crop from a friend (fast single-slot patch, 0ms UI freeze!)
     async stealFriendCrop(friendGid, slotId, thiefName, plantNameLookup) {
         if (!rtdb) throw new Error("Chưa kết nối Firebase");
@@ -441,14 +735,45 @@ const CloudSync = {
             throw new Error("Chậu này đã bị hái trộm 1 lần rồi — không thể hái thêm để giữ hòa khí!");
         }
 
-        // Check Myth/VIP Event Pot (50% anti-steal!) OR Angel Statue / Zodiac / Gold / Crystal / Diamond (30% anti-steal!)
+        // 1. Check 12 Zodiac Guard Pet on this floor FIRST (80% anti-steal guard!)
         const floorDecor = data.decor?.floors?.[String(slot.floor_index)] || [];
+        const guardPetCode = floorDecor.find(c => String(c || "").startsWith("pet_"));
+        const plantName = typeof plantNameLookup === "function" ? plantNameLookup(slot.plant_code) : slot.plant_code;
+        const logs = Array.isArray(data.visitLog) ? data.visitLog.slice(-9) : [];
+
+        if (guardPetCode && Math.random() < 0.80) {
+            const petInfo = (typeof window !== "undefined" && Array.isArray(window.DECOR_CATALOG))
+                ? window.DECOR_CATALOG.find(d => d.code === guardPetCode)
+                : null;
+            const petName = petInfo ? petInfo.name : "Thú Cưng Giữ Nhà";
+            const petSound = petInfo ? (petInfo.soundText || "gâu gâu") : "gâu gâu";
+            this.incStealsUsedToday(gid);
+            logs.push({
+                fromId: this.gardenId,
+                fromName: thiefName || "Nhà Vườn",
+                action: `định hái trộm nhưng Thú cưng ${petName} đã dũng cảm đuổi cổ kẻ trộm ${thiefName || "Bạn"} bảo vệ vườn của bạn! 🛡️`,
+                at: Date.now()
+            });
+            data.visitLog = logs;
+            update(gRef, { visitLog: logs, updatedAt: Date.now() }).catch(e => console.warn("Pet guard sync warn:", e));
+            return {
+                ok: true,
+                caught: true,
+                blockedByPet: true,
+                petCode: guardPetCode,
+                petName,
+                petSound,
+                floorIndex: slot.floor_index,
+                plantCode: slot.plant_code,
+                plantName
+            };
+        }
+
+        // 2. Check Myth/VIP Event Pot (50% anti-steal!) OR Angel Statue / Zodiac / Gold / Crystal / Diamond (30% anti-steal!)
         const potCode = String(slot.pot_code || "");
         const isMythVip = potCode.startsWith("myth_") || potCode === "event_dragon_tet";
         const hasGuard = isMythVip || floorDecor.includes("decor_angel") || potCode.startsWith("zodiac_") || ["royal_gold", "crystal_prism", "diamond_pot"].includes(potCode);
         const guardChance = isMythVip ? 0.50 : 0.30;
-        const plantName = typeof plantNameLookup === "function" ? plantNameLookup(slot.plant_code) : slot.plant_code;
-        const logs = Array.isArray(data.visitLog) ? data.visitLog.slice(-9) : [];
 
         if (hasGuard && Math.random() < guardChance) {
             this.incStealsUsedToday(gid);
@@ -957,6 +1282,17 @@ const CloudSync = {
             ]);
             if (this._gardenCache[gid]) Object.assign(this._gardenCache[gid], patch);
             return { ok: true, gold: newGold, diamonds: newDiamonds };
+        }
+
+        if (itemType === "decor") {
+            const decor = data.decor && typeof data.decor === "object"
+                ? { owned: Array.isArray(data.decor.owned) ? [...data.decor.owned] : [], floors: { ...(data.decor.floors || {}) } }
+                : { owned: [], floors: {} };
+            if (!decor.owned.includes(itemCode)) decor.owned.push(itemCode);
+            const patch = { decor, visitLog: logs, updatedAt: nowMs };
+            await update(gRef, patch);
+            if (this._gardenCache[gid]) Object.assign(this._gardenCache[gid], patch);
+            return { ok: true, decor };
         }
 
         const inv = Array.isArray(data.inventory) ? data.inventory.map(x => ({ ...x })) : Object.values(data.inventory || {}).map(x => ({ ...x }));

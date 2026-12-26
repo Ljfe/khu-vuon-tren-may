@@ -169,6 +169,48 @@ const SoundFX = {
         this.playFanfare();
     },
 
+    // Cute cheerful pet chirp when tapped on cloud!
+    playPetChirp() {
+        this.tone(784, 0.08, 'sine', 0.09, 0);
+        this.tone(1046.5, 0.12, 'triangle', 0.09, 0.075);
+        this.tone(1318.5, 0.14, 'sine', 0.07, 0.16);
+    },
+
+    // Energetic guard pet bark/alert when blocking a flower thief (80% guard)!
+    playPetBark() {
+        this.tone(520, 0.09, 'sawtooth', 0.07, 0);
+        this.tone(680, 0.11, 'square', 0.07, 0.08);
+        this.tone(520, 0.09, 'sawtooth', 0.07, 0.22);
+        this.tone(760, 0.14, 'square', 0.08, 0.30);
+    },
+
+    // Suspenseful 1.5s escalating drumroll & chime ticks for Mystery Blind Bag unboxing!
+    playDrumroll() {
+        const ctx = this.ensureCtx();
+        if (!ctx) return;
+        const steps = [0, 0.14, 0.27, 0.39, 0.50, 0.60, 0.69, 0.77, 0.84, 0.91, 0.97, 1.03, 1.08, 1.13, 1.18, 1.23, 1.28, 1.33, 1.38, 1.43];
+        steps.forEach((delay, idx) => {
+            const freq = 220 + idx * 34;
+            this.tone(freq, 0.055, 'triangle', 0.065 + idx * 0.002, delay);
+            if (idx % 3 === 0) this.tone(freq * 1.5, 0.045, 'sine', 0.04, delay + 0.02);
+        });
+    },
+
+    // Blind Bag reveal sting (grand fanfare for rare/legendary, playful boing-chime for common!)
+    playJackpotReveal(rarity = 'good') {
+        if (rarity === 'legendary' || rarity === 'rare') {
+            const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98];
+            notes.forEach((n, i) => this.tone(n, 0.30, 'triangle', 0.11, i * 0.065));
+            this.tone(2093, 0.45, 'sine', 0.08, 0.42);
+        } else if (rarity === 'common') {
+            this.tone(392, 0.14, 'triangle', 0.09, 0);
+            this.tone(349.23, 0.16, 'triangle', 0.08, 0.12);
+            this.tone(440, 0.22, 'sine', 0.07, 0.26);
+        } else {
+            this.playFanfare();
+        }
+    },
+
     playError() {
         this.tone(220, 0.14, 'sawtooth', 0.045, 0);
         this.tone(175, 0.16, 'sawtooth', 0.045, 0.09);

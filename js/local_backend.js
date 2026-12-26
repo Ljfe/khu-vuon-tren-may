@@ -918,6 +918,84 @@ const LocalBackend = {
             const lvl = this._addExp(db, user, Number(body.exp || 15));
             return { ok: true, level_info: lvl, state: this._state(db, user) };
         }
+        if (method === 'POST' && path === '/api/friends/blindbag-send-reward') {
+            const lvl = this._addExp(db, user, Number(body.exp || 30));
+            return { ok: true, level_info: lvl, state: this._state(db, user) };
+        }
+        if (method === 'POST' && path === '/api/friends/blindbag-open') {
+            const roll = Math.random();
+            const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+            const allPlants = db.plants || [];
+            const allPots = db.pots || [];
+            let rarity, rarity_label, prize_type, prize_code, prize_name, amount;
+            if (roll < 0.35) {
+                rarity = 'common'; rarity_label = '😅 Đồ Dỏm (Hên Xui)';
+                const c = pick(['gold_small', 'seed_common', 'fert_1']);
+                if (c === 'gold_small') {
+                    amount = pick([50, 80, 120, 150]); user.gold += amount;
+                    prize_type = 'gold'; prize_code = 'gold'; prize_name = `${amount} Vàng`;
+                } else if (c === 'seed_common') {
+                    const pool = allPlants.filter(p => p.unlock_level <= 5);
+                    const pl = pick(pool.length ? pool : allPlants);
+                    amount = pick([1, 2]); this._addInv(db, uid, 'seed', pl.code, amount);
+                    prize_type = 'seed'; prize_code = pl.code; prize_name = `Hạt ${pl.name}`;
+                } else {
+                    amount = 1; this._addInv(db, uid, 'special', 'fertilizer', 1);
+                    prize_type = 'special'; prize_code = 'fertilizer'; prize_name = 'Phân Bón Thần Kỳ';
+                }
+            } else if (roll < 0.65) {
+                rarity = 'good'; rarity_label = '🌿 Đồ Khá Ngon';
+                const c = pick(['gold_med', 'diamonds_small', 'fert_3', 'seed_rare']);
+                if (c === 'gold_med') {
+                    amount = pick([300, 450, 600]); user.gold += amount;
+                    prize_type = 'gold'; prize_code = 'gold'; prize_name = `${amount} Vàng`;
+                } else if (c === 'diamonds_small') {
+                    amount = pick([2, 3, 5]); user.diamonds += amount;
+                    prize_type = 'diamonds'; prize_code = 'diamonds'; prize_name = `${amount} Kim Cương`;
+                } else if (c === 'fert_3') {
+                    amount = pick([2, 3]); this._addInv(db, uid, 'special', 'fertilizer', amount);
+                    prize_type = 'special'; prize_code = 'fertilizer'; prize_name = 'Phân Bón Thần Kỳ';
+                } else {
+                    const pool = allPlants.filter(p => p.unlock_level >= 8);
+                    const pl = pick(pool.length ? pool : allPlants);
+                    amount = pick([1, 2]); this._addInv(db, uid, 'seed', pl.code, amount);
+                    prize_type = 'seed'; prize_code = pl.code; prize_name = `Hạt ${pl.name}`;
+                }
+            } else if (roll < 0.85) {
+                rarity = 'rare'; rarity_label = '✨ ĐỒ HIẾM!';
+                const c = pick(['gold_big', 'stone', 'diamonds_med', 'pot_gem']);
+                if (c === 'gold_big') {
+                    amount = pick([1000, 1500, 1800]); user.gold += amount;
+                    prize_type = 'gold'; prize_code = 'gold'; prize_name = `${amount.toLocaleString('vi-VN')} Vàng`;
+                } else if (c === 'stone') {
+                    amount = pick([2, 3]); this._addInv(db, uid, 'special', 'upgrade_stone', amount);
+                    prize_type = 'special'; prize_code = 'upgrade_stone'; prize_name = 'Đá Sao Nâng Cấp';
+                } else if (c === 'diamonds_med') {
+                    amount = pick([8, 10, 12]); user.diamonds += amount;
+                    prize_type = 'diamonds'; prize_code = 'diamonds'; prize_name = `${amount} Kim Cương`;
+                } else {
+                    const pool = allPots.filter(p => ['gem', 'rare', 'epic'].includes(p.tier));
+                    const pot = pick(pool.length ? pool : allPots);
+                    amount = 1; this._addInv(db, uid, 'pot', pot.code, 1);
+                    prize_type = 'pot'; prize_code = pot.code; prize_name = pot.name;
+                }
+            } else {
+                rarity = 'legendary'; rarity_label = '👑 CỰC XỊN — NHÂN PHẨM ĐỈNH!';
+                const c = pick(['pot_star', 'pot_zodiac', 'pot_myth', 'diamonds_vip']);
+                if (c === 'diamonds_vip') {
+                    amount = 20; user.diamonds += amount;
+                    prize_type = 'diamonds'; prize_code = 'diamonds'; prize_name = '20 Kim Cương VIP';
+                } else {
+                    const tmap = { pot_star: ['star'], pot_zodiac: ['zodiac'], pot_myth: ['vip', 'legendary', 'mythic', 'event'] };
+                    let pool = allPots.filter(p => tmap[c].includes(p.tier));
+                    if (!pool.length) pool = allPots.filter(p => !['common', 'basic'].includes(p.tier));
+                    const pot = pick(pool.length ? pool : allPots);
+                    amount = 1; this._addInv(db, uid, 'pot', pot.code, 1);
+                    prize_type = 'pot'; prize_code = pot.code; prize_name = pot.name;
+                }
+            }
+            return { ok: true, rarity, rarity_label, prize_type, prize_code, prize_name, amount, state: this._state(db, user) };
+        }
         if (method === 'POST' && path === '/api/cloud/import') {
             const cdata = body.cloud_data;
             if (!cdata) fail('Thiếu dữ liệu đám mây');

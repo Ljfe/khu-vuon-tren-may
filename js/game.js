@@ -58,8 +58,8 @@ const AuthUI = {
             if (cdata.decor) CloudDecor.save(cdata.decor);
             const imp = await API.post('/api/cloud/import', { cloud_data: cdata });
             SoundFX.playFanfare();
-            Game.enterGame(imp.state);
-            Game.toast(`☁️ Đã khôi phục thành công vườn "${cdata.displayName}" (Mã: ${gid})!`);
+            const entered = await Game.enterGameWithSessionCheck(imp.state, gid);
+            if (entered) Game.toast(`☁️ Đã khôi phục thành công vườn "${cdata.displayName}" (Mã: ${gid})!`);
         } catch (err) {
             SoundFX.playError();
             this.showError(err.message);
@@ -93,7 +93,7 @@ const AuthUI = {
             const res = await API.post('/api/auth/login', { username, password });
             API.setToken(res.token);
             SoundFX.playHarvest();
-            Game.enterGame(res.state);
+            await Game.enterGameWithSessionCheck(res.state);
             return;
         } catch (localErr) {
             // If not found on this device's localStorage (e.g. new iPhone), try Firebase Cloud account!
@@ -112,8 +112,8 @@ const AuthUI = {
                         if (cloud.garden.decor) CloudDecor.save(cloud.garden.decor);
                         const imp = await API.post('/api/cloud/import', { cloud_data: cloud.garden });
                         SoundFX.playFanfare();
-                        Game.enterGame(imp.state);
-                        Game.toast(`☁️ Đăng nhập thành công từ đám mây (${username} • #${cloud.account.gardenId})!`);
+                        const entered = await Game.enterGameWithSessionCheck(imp.state, cloud.account.gardenId);
+                        if (entered) Game.toast(`☁️ Đăng nhập thành công từ đám mây (${username} • #${cloud.account.gardenId})!`);
                         return;
                     }
                 } catch (cloudErr) {
@@ -177,13 +177,16 @@ const AuthUI = {
     },
 
     async logout() {
-        try { await API.post('/api/auth/logout'); } catch (e) {}
-        API.setToken('');
-        if (window.CloudSync) {
+        const curGid = window.CloudSync ? CloudSync.gardenId : '';
+        if (window.CloudSync && Game.state) {
+            await CloudSync.flushPendingPush(Game.state);
+            await CloudSync.releaseSessionOnLogout(curGid);
             CloudSync.stopMyListener();
             CloudSync.stopFriendListener();
             CloudSync.gardenId = '';
         }
+        try { await API.post('/api/auth/logout'); } catch (e) {}
+        API.setToken('');
         localStorage.removeItem('kvtm_garden_id');
         Game.stopTimers();
         document.getElementById('game-screen').classList.add('hidden');
@@ -198,7 +201,7 @@ const DECOR_CATALOG = [
         code: 'decor_windchime',
         name: 'Chuông Gió Pha Lê Vỏ Sò',
         slot: 'hang_left',
-        img: 'assets/decor/decor_windchime.png?v=202612260913',
+        img: 'assets/decor/decor_windchime.png?v=202612261029',
         price: 300,
         buff: '+5% EXP tầng mây',
         shortBuff: '+5% EXP',
@@ -208,7 +211,7 @@ const DECOR_CATALOG = [
         code: 'decor_lantern',
         name: 'Đèn Lồng Đỏ Viền Vàng',
         slot: 'hang_right',
-        img: 'assets/decor/decor_lantern.png?v=202612260913',
+        img: 'assets/decor/decor_lantern.png?v=202612261029',
         price: 350,
         buff: '+5% Vàng thu hoạch',
         shortBuff: '+5% Vàng',
@@ -218,7 +221,7 @@ const DECOR_CATALOG = [
         code: 'decor_angel',
         name: 'Tượng Thiên Thần Ôm Sao',
         slot: 'edge',
-        img: 'assets/decor/decor_angel.png?v=202612260913',
+        img: 'assets/decor/decor_angel.png?v=202612261029',
         price: 550,
         buff: '-5% Thời gian lớn',
         shortBuff: '-5% Giờ lớn',
@@ -228,13 +231,37 @@ const DECOR_CATALOG = [
         code: 'decor_butterfly',
         name: 'Đàn Bướm Phát Sáng',
         slot: 'fly',
-        img: 'assets/decor/decor_butterfly.png?v=202612260913',
+        img: 'assets/decor/decor_butterfly.png?v=202612261029',
         price: 480,
         buff: '+5% Tỉ lệ Bọ & EXP',
         shortBuff: '+5% Bọ',
         desc: 'Đàn bướm xanh-vàng bay lượn nhấp nhô lung linh quanh tầng mây.'
-    }
+    },
+    // ================= 12 ZODIAC CHIBI GUARD PETS (80% ANTI-STEAL!) =================
+    ...[
+        { code: 'pet_rat', name: 'Chuột Tý', soundText: 'chít chít', price: 650, facing: 'right' },
+        { code: 'pet_buffalo', name: 'Trâu Sửu', soundText: 'nghé ọ', price: 700, facing: 'left' },
+        { code: 'pet_tiger', name: 'Hổ Dần', soundText: 'gừ gừ', price: 850, facing: 'right' },
+        { code: 'pet_cat', name: 'Mèo Mão', soundText: 'meo meo', price: 750, facing: 'left' },
+        { code: 'pet_dragon', name: 'Rồng Thìn', soundText: 'gràoo', price: 1200, facing: 'right' },
+        { code: 'pet_snake', name: 'Rắn Tỵ', soundText: 'xì xì', price: 750, facing: 'left' },
+        { code: 'pet_horse', name: 'Ngựa Ngọ', soundText: 'hí hí', price: 800, facing: 'right' },
+        { code: 'pet_goat', name: 'Dê Mùi', soundText: 'be be', price: 720, facing: 'left' },
+        { code: 'pet_monkey', name: 'Khỉ Thân', soundText: 'khẹc khẹc', price: 780, facing: 'right' },
+        { code: 'pet_rooster', name: 'Gà Dậu', soundText: 'ò ó o', price: 720, facing: 'left' },
+        { code: 'pet_dog', name: 'Chó Tuất', soundText: 'gâu gâu', price: 900, facing: 'right' },
+        { code: 'pet_pig', name: 'Heo Hợi', soundText: 'ụt ịt', price: 800, facing: 'left' },
+    ].map(p => ({
+        ...p,
+        isPet: true,
+        slot: 'pet',
+        img: `assets/pets/${p.code}.png?v=202612260932`,
+        buff: '🛡️ Giữ nhà: 80% chặn trộm hoa',
+        shortBuff: `🐾 ${p.name} (🛡️80%)`,
+        desc: 'Đi dạo canh gác trên tầng mây. Có 80% tỷ lệ phát hiện và đuổi cổ bạn bè khi có ý định hái trộm hoa trên tầng này!'
+    }))
 ];
+window.DECOR_CATALOG = DECOR_CATALOG;
 
 const CloudDecor = {
     key() {
@@ -275,25 +302,33 @@ const CloudDecor = {
         SoundFX.playFanfare();
         Game.toast(`Đã mua ${item.name}! Hãy chọn tầng mây để gắn nhé 🎀`);
         Game.renderModalContent();
+        if (window.CloudSync && Game.state) CloudSync.pushNow(Game.state);
     },
     toggleFloor(floorIdx, code) {
         const data = this.load();
         const fk = String(floorIdx);
-        const list = data.floors[fk] || [];
+        let list = data.floors[fk] || [];
+        const item = DECOR_CATALOG.find(d => d.code === code);
         if (list.includes(code)) {
             data.floors[fk] = list.filter(c => c !== code);
             SoundFX.playClick();
-            Game.toast(`Đã tháo khỏi Tầng Mây ${floorIdx + 1}`, 'info');
+            Game.toast(`Đã tháo ${item ? item.name : ''} khỏi Tầng Mây ${floorIdx + 1}`, 'info');
         } else {
+            // Each floor can hold at most 1 walking Zodiac Pet (replace previous pet on this floor if any)
+            if (item && item.slot === 'pet') {
+                list = list.filter(c => !String(c).startsWith('pet_'));
+            }
             list.push(code);
             data.floors[fk] = list;
             SoundFX.playFanfare();
-            Game.toast(`Đã gắn trang trí lên Tầng Mây ${floorIdx + 1} ✨`);
+            Game.toast(item && item.isPet
+                ? `🐾 ${item.name} đã lên canh gác Tầng Mây ${floorIdx + 1} (🛡️ 80% chặn trộm)!`
+                : `Đã gắn trang trí lên Tầng Mây ${floorIdx + 1} ✨`);
         }
         this.save(data);
         Game.renderGarden();
         Game.renderModalContent();
-        if (window.CloudSync && Game.state) CloudSync.schedulePush(Game.state);
+        if (window.CloudSync && Game.state) CloudSync.pushNow(Game.state);
     },
     getFloorDecor(floorIdx) {
         const data = this.load();
@@ -328,8 +363,8 @@ const Game = {
         if (API.token) {
             try {
                 const st = await API.get('/api/state');
-                this.enterGame(st);
-                return;
+                const entered = await this.enterGameWithSessionCheck(st);
+                if (entered) return;
             } catch (e) {
                 API.setToken('');
             }
@@ -337,10 +372,130 @@ const Game = {
         document.getElementById('auth-screen').classList.remove('hidden');
     },
 
-    enterGame(state) {
+    // Show 2.5D Session Conflict dialog and wait for user's Yes/No choice
+    promptSessionConflict(deviceLabel = 'thiết bị khác') {
+        return new Promise((resolve) => {
+            const bd = document.getElementById('session-dialog-backdrop');
+            const title = document.getElementById('session-dialog-title');
+            const body = document.getElementById('session-dialog-body');
+            if (!bd || !body) return resolve(true);
+            title.textContent = '⚠️ Tài Khoản Đang Được Sử Dụng';
+            body.innerHTML = `
+                <div style="font-size:42px;line-height:1;margin:4px 0;">🔐</div>
+                <p style="font-size:14.5px;font-weight:800;color:#5c2b0c;line-height:1.5;margin:4px 0 8px;">
+                    Tài khoản này đang được sử dụng ở một thiết bị khác (${deviceLabel}).<br/>
+                    Bạn có muốn đăng xuất ở thiết bị khác và tiếp tục chơi tại đây không?
+                </p>
+                <div id="session-conflict-status" class="hidden" style="font-size:13px;font-weight:800;color:#0369a1;padding:6px 10px;border-radius:12px;background:#e0f2fe;border:1.5px solid #7dd3fc;">
+                    ⏳ Đang ép lưu tiến trình từ thiết bị kia...
+                </div>
+                <div class="bulk-seed-actions" id="session-conflict-btns" style="margin-top:6px;">
+                    <button type="button" id="btn-session-cancel" class="btn-glossy btn-cloud">Không (Hủy)</button>
+                    <button type="button" id="btn-session-takeover" class="btn-glossy btn-green">Có, Đăng Xuất Máy Kia</button>
+                </div>`;
+            bd.classList.remove('hidden');
+            SoundFX.playError();
+            document.getElementById('btn-session-cancel').onclick = () => {
+                SoundFX.playClick();
+                bd.classList.add('hidden');
+                resolve(false);
+            };
+            document.getElementById('btn-session-takeover').onclick = () => {
+                SoundFX.playClick();
+                document.getElementById('btn-session-cancel').disabled = true;
+                document.getElementById('btn-session-takeover').disabled = true;
+                document.getElementById('session-conflict-status')?.classList.remove('hidden');
+                resolve(true);
+            };
+        });
+    },
+
+    hideSessionDialog() {
+        document.getElementById('session-dialog-backdrop')?.classList.add('hidden');
+    },
+
+    // Show center eviction notice on the old device after it finishes emergency-saving!
+    handleSessionEvicted() {
+        this.stopTimers();
+        if (window.CloudSync) {
+            CloudSync.stopMyListener();
+            CloudSync.stopFriendListener();
+            CloudSync.stopSessionHeartbeat();
+            CloudSync.stopSessionListener();
+        }
+        API.token = '';
+        this.closeModal();
+        document.getElementById('game-screen')?.classList.add('hidden');
+        document.getElementById('admin-overlay')?.classList.add('hidden');
+        document.getElementById('auth-screen')?.classList.remove('hidden');
+
+        const bd = document.getElementById('session-dialog-backdrop');
+        const title = document.getElementById('session-dialog-title');
+        const body = document.getElementById('session-dialog-body');
+        if (bd && body) {
+            title.textContent = '☁️ Đã Chuyển Sang Thiết Bị Khác';
+            body.innerHTML = `
+                <div style="font-size:44px;line-height:1;margin:4px 0;">💾</div>
+                <p style="font-size:15px;font-weight:800;color:#5c2b0c;line-height:1.5;margin:6px 0 12px;">
+                    Tài khoản của bạn đã được đăng nhập ở thiết bị khác.<br/>
+                    Tiến trình vừa được lưu an toàn!
+                </p>
+                <button type="button" class="btn-glossy btn-gold" onclick="Game.hideSessionDialog()">Đã Hiểu</button>`;
+            bd.classList.remove('hidden');
+        }
+        SoundFX.playCoin();
+    },
+
+    // Mandatory Single-Session Gate + Clean Firebase Pull BEFORE entering/rendering the garden!
+    async enterGameWithSessionCheck(initialState, explicitGid = '') {
+        let stateToUse = initialState;
+        if (window.CloudSync && CloudSync.ready && initialState?.user) {
+            // 1. Resolve canonical Garden ID for this username
+            const gid = explicitGid
+                ? CloudSync.setGardenId(explicitGid, initialState.user.username)
+                : await CloudSync.resolveGardenIdForAccount(initialState.user.username);
+
+            // 2. Check if another device/tab currently holds an active session
+            const chk = await CloudSync.checkActiveSession(gid);
+            if (chk.conflict) {
+                const takeover = await this.promptSessionConflict(chk.session?.deviceLabel || 'thiết bị khác');
+                if (!takeover) {
+                    API.setToken('');
+                    return false;
+                }
+                // Step A & C: Request emergency force-save from old device (wait up to 2.5s) & claim session!
+                await CloudSync.requestForceSaveAndClaim(gid);
+            } else {
+                await CloudSync.claimActiveSession(gid);
+            }
+
+            // 3. Mandatory clean pull from Firebase BEFORE displaying the garden!
+            try {
+                const remote = await CloudSync.fetchGarden(gid);
+                if (remote) {
+                    CloudSync._isApplyingRemote = true;
+                    CloudSync._lastAppliedRemoteAt = Number(remote.updatedAt || Date.now());
+                    if (remote.decor) CloudDecor.save(remote.decor);
+                    const imp = await API.post('/api/cloud/import', { cloud_data: remote });
+                    if (imp?.state) {
+                        stateToUse = imp.state;
+                        CloudSync.setLastSyncAt(gid, Number(remote.updatedAt || Date.now()));
+                    }
+                    CloudSync._isApplyingRemote = false;
+                }
+            } catch {
+                // Brand new garden not on Firebase yet — will be created on enterGame
+            }
+            this.hideSessionDialog();
+        }
+        this.enterGame(stateToUse, true);
+        return true;
+    },
+
+    enterGame(state, sessionPreVerified = false) {
         this.visitingFriend = null;
         this.cloudFriends = [];
-        // Block any cloud push until initCloudSyncForUser() finishes comparing & pulling from Firebase!
+        // Block any cloud push until initCloudSyncForUser() finishes attaching listeners!
         if (window.CloudSync) {
             CloudSync._initialSyncDone = false;
             clearTimeout(CloudSync._pushTimer);
@@ -356,7 +511,7 @@ const Game = {
         }
         this.renderQuickSeeds();
         this.startTimers();
-        this.initCloudSyncForUser();
+        this.initCloudSyncForUser(sessionPreVerified);
         if (!this._resizeBound) {
             this._resizeBound = true;
             let rzTimer = null;
@@ -533,44 +688,55 @@ const Game = {
         return (slots || []).map(s => `${s.floor_index}:${s.slot_index}:${s.pot_code || ''}:${s.pot_level || 0}:${s.plant_code || ''}:${Math.round(s.planted_at || 0)}:${s.watered ? 1 : 0}`).join('|');
     },
 
-    initCloudSyncForUser() {
+    initCloudSyncForUser(sessionPreVerified = false) {
         const tryStart = async () => {
             if (!window.CloudSync || !this.state?.user) return false;
             // 1. Always resolve the canonical Garden ID for this username across Phone & PC!
             const gid = await CloudSync.resolveGardenIdForAccount(this.state.user.username);
-            // 2. Pull from Firebase FIRST whenever cloud has a newer updatedAt OR higher progress
-            //    (so spending gold / planting / rerolling on Phone ALWAYS syncs cleanly to PC!)
-            try {
-                const remote = await CloudSync.fetchGarden(gid);
-                const loc = this.state.user;
-                const localLastSyncAt = CloudSync.getLastSyncAt(gid);
-                const remoteUpdatedAt = Number(remote?.updatedAt || 0);
-                const cloudIsNewer = Boolean(remote) && (
-                    remoteUpdatedAt > localLastSyncAt ||
-                    (remote.level || 1) > (loc.level || 1) ||
-                    ((remote.level || 1) === (loc.level || 1) && (remote.floors_unlocked || 2) > (loc.floors_unlocked || 2)) ||
-                    ((remote.level || 1) === (loc.level || 1) && (remote.exp || 0) > (loc.exp || 0))
-                );
-                if (cloudIsNewer) {
-                    CloudSync._isApplyingRemote = true;
-                    CloudSync._lastAppliedRemoteAt = remoteUpdatedAt;
-                    if (remote.decor) CloudDecor.save(remote.decor);
-                    const imp = await API.post('/api/cloud/import', { cloud_data: remote });
-                    if (imp?.state) {
-                        this.applyState(imp.state);
-                        CloudSync.setLastSyncAt(gid, remoteUpdatedAt || Date.now());
-                        this.toast(`☁️ Đã đồng bộ vườn Cấp ${remote.level} (#${gid}) mới nhất từ đám mây!`, 'info');
+            if (!sessionPreVerified) {
+                await CloudSync.claimActiveSession(gid);
+            }
+            // Start 20s heartbeat & real-time session eviction listener!
+            CloudSync.startSessionHeartbeat(gid);
+            CloudSync.listenActiveSession(gid, () => this.handleSessionEvicted());
+
+            // 2. If not already pre-pulled by enterGameWithSessionCheck, pull latest from Firebase first
+            if (!sessionPreVerified) {
+                try {
+                    const remote = await CloudSync.fetchGarden(gid);
+                    const loc = this.state.user;
+                    const localLastSyncAt = CloudSync.getLastSyncAt(gid);
+                    const remoteUpdatedAt = Number(remote?.updatedAt || 0);
+                    const cloudIsNewer = Boolean(remote) && (
+                        remoteUpdatedAt > localLastSyncAt ||
+                        (remote.level || 1) > (loc.level || 1) ||
+                        ((remote.level || 1) === (loc.level || 1) && (remote.floors_unlocked || 2) > (loc.floors_unlocked || 2)) ||
+                        ((remote.level || 1) === (loc.level || 1) && (remote.exp || 0) > (loc.exp || 0))
+                    );
+                    if (cloudIsNewer) {
+                        CloudSync._isApplyingRemote = true;
+                        CloudSync._lastAppliedRemoteAt = remoteUpdatedAt;
+                        if (remote.decor) CloudDecor.save(remote.decor);
+                        const imp = await API.post('/api/cloud/import', { cloud_data: remote });
+                        if (imp?.state) {
+                            this.applyState(imp.state);
+                            CloudSync.setLastSyncAt(gid, remoteUpdatedAt || Date.now());
+                            this.toast(`☁️ Đã đồng bộ vườn Cấp ${remote.level} (#${gid}) mới nhất từ đám mây!`, 'info');
+                        }
+                        CloudSync._isApplyingRemote = false;
+                        CloudSync._initialSyncDone = true;
+                    } else {
+                        CloudSync._initialSyncDone = true;
+                        CloudSync.pushNow(this.state);
                     }
-                    CloudSync._isApplyingRemote = false;
-                    CloudSync._initialSyncDone = true;
-                } else {
+                } catch {
                     CloudSync._initialSyncDone = true;
                     CloudSync.pushNow(this.state);
                 }
-            } catch {
-                // Garden doesn't exist on Firebase yet — push local state to create it
+            } else {
                 CloudSync._initialSyncDone = true;
-                CloudSync.pushNow(this.state);
+                // Push only if garden didn't exist on cloud yet
+                if (!CloudSync._lastAppliedRemoteAt) CloudSync.pushNow(this.state);
             }
 
             CloudSync.listenMyGarden(gid, async (remote) => {
@@ -660,7 +826,7 @@ const Game = {
         this.renderHUD();
         this.renderGarden();
         this.renderQuickSeeds();
-        if (this.activeModal && this.activeModal !== 'sync') {
+        if (this.activeModal && !['sync', 'blindbag_send', 'blindbag_unbox'].includes(this.activeModal)) {
             const modalBody = document.getElementById('modal-body');
             const activeEl = document.activeElement;
             const isTypingInModal = modalBody && activeEl && modalBody.contains(activeEl) && ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName);
@@ -685,7 +851,7 @@ const Game = {
 
     formatRichGold(text) {
         const safe = String(text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-        return safe.replace(/🪙|💰|🟡/g, '<img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />');
+        return safe.replace(/🪙|💰|🟡/g, '<img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />');
     },
 
     toast(msg, type = 'success') {
@@ -919,7 +1085,7 @@ const Game = {
                 ${Sprites.plant(p, 3, 30)}
                 <div class="seed-chip-info">
                     <span class="seed-chip-name">${p.name}${ownedSeeds > 0 ? `<span class="seed-chip-owned">x${ownedSeeds}</span>` : ''}</span>
-                    <span class="seed-chip-price">${locked ? `🔒 Cấp ${p.unlock_level}` : (ownedSeeds > 0 ? `🎒 Có x${ownedSeeds} • ⏱${p.grow_time}s` : `<img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />${p.seed_price} • ⏱${p.grow_time}s`)}</span>
+                    <span class="seed-chip-price">${locked ? `🔒 Cấp ${p.unlock_level}` : (ownedSeeds > 0 ? `🎒 Có x${ownedSeeds} • ⏱${p.grow_time}s` : `<img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />${p.seed_price} • ⏱${p.grow_time}s`)}</span>
                 </div>
             </div>`;
         }).join('');
@@ -980,7 +1146,7 @@ const Game = {
             <div class="cloud-floor cloud-floor-locked">
                 ${Sprites.cloudIsland(nextNum, true)}
                 <h3>☁️ Tầng Mây ${nextNum} (Đang Khóa)</h3>
-                <p>Mở thêm 6 vị trí đặt chậu mới trên cây đậu thần! Yêu cầu: <strong>Cấp ${reqLvl}</strong> & <strong><img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />${cost.toLocaleString('vi-VN')} Vàng</strong>${stones > 0 ? ` & <strong>✨ ${stones} Đá Sao</strong>` : ''}</p>
+                <p>Mở thêm 6 vị trí đặt chậu mới trên cây đậu thần! Yêu cầu: <strong>Cấp ${reqLvl}</strong> & <strong><img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />${cost.toLocaleString('vi-VN')} Vàng</strong>${stones > 0 ? ` & <strong>✨ ${stones} Đá Sao</strong>` : ''}</p>
                 <button class="btn-glossy ${canUnlock ? 'btn-amber' : 'btn-gray'} btn-sm" onclick="Game.unlockFloor()">
                     🔓 Mở Khóa Tầng Mây ${nextNum}
                 </button>
@@ -994,7 +1160,21 @@ const Game = {
             html += `<section class="cloud-floor ${hydrateNow ? '' : 'cloud-floor-virtual offscreen-paused'}" data-floor="${fl}" data-hydrated="${hydrateNow ? '1' : '0'}">${hydrateNow ? this.renderFloorInnerHTML(fl, slots, isVisiting) : ''}</section>`;
         }
 
+        // Preserve live pet DOM nodes across garden re-renders so walking animations NEVER freeze or reset!
+        const preservedPets = new Map();
+        container.querySelectorAll('.cloud-pet-lane[data-pet-floor][data-pet-code]').forEach(el => {
+            preservedPets.set(`${el.dataset.petFloor}:${el.dataset.petCode}:${el.dataset.visiting || '0'}`, el);
+        });
+
         container.innerHTML = html;
+
+        // Re-attach preserved pet DOM nodes seamlessly in place of freshly parsed placeholders
+        preservedPets.forEach((liveEl, key) => {
+            const [flStr, pcode, visFlag] = key.split(':');
+            const placeholder = container.querySelector(`.cloud-pet-lane[data-pet-floor="${flStr}"][data-pet-code="${pcode}"][data-visiting="${visFlag}"]`);
+            if (placeholder) placeholder.replaceWith(liveEl);
+        });
+
         this._slotCache = {};
         this.bindGardenDelegation();
         this.setupFloorObserver();
@@ -1005,11 +1185,31 @@ const Game = {
     renderFloorInnerHTML(fl, slots, isVisiting) {
         const floorSlots = (slots || []).filter(s => s.floor_index === fl);
         const emptyPotsOnFloor = floorSlots.filter(s => s.pot_code && !s.plant_code).length;
-        const decors = isVisiting ? [] : CloudDecor.getFloorDecor(fl);
+        const decors = isVisiting
+            ? (this.visitingFriend?.decor?.floors?.[String(fl)] || []).map(c => DECOR_CATALOG.find(d => d.code === c)).filter(Boolean)
+            : CloudDecor.getFloorDecor(fl);
         const decorHtml = decors.map(d => {
             if (d.slot === 'hang_left') return `<img src="${d.img}" alt="${d.name}" class="cloud-decor-hang hang-left" loading="lazy" decoding="async" draggable="false" />`;
             if (d.slot === 'hang_right') return `<img src="${d.img}" alt="${d.name}" class="cloud-decor-hang hang-right" loading="lazy" decoding="async" draggable="false" />`;
             if (d.slot === 'edge') return `<img src="${d.img}" alt="${d.name}" class="cloud-decor-edge" loading="lazy" decoding="async" draggable="false" />`;
+            if (d.slot === 'pet') {
+                const dur = 16 + (fl % 3) * 2;
+                const delay = -((fl * 3.5) % dur).toFixed(1);
+                const facing = d.facing || 'right';
+                return `
+                <div class="cloud-pet-lane" data-pet-floor="${fl}" data-pet-code="${d.code}" data-facing="${facing}" data-visiting="${isVisiting ? '1' : '0'}">
+                    <div class="pet-mover" style="animation-duration:${dur}s;animation-delay:${delay}s;">
+                        <div class="pet-actor" id="cloud-pet-${fl}"
+                             onclick="Game.onPetTap(event, ${fl}, '${d.code}', ${isVisiting ? 'true' : 'false'})"
+                             title="${d.name} (${d.soundText}) • 🛡️ Giữ nhà 80% chặn trộm hoa">
+                            <div class="pet-sprite-flip" style="animation-duration:${dur}s;animation-delay:${delay}s;">
+                                <img src="${d.img}" alt="${d.name}" class="pet-sprite" loading="lazy" decoding="async" draggable="false" />
+                            </div>
+                            <div class="pet-speech-bubble hidden" id="pet-bubble-${fl}"></div>
+                        </div>
+                    </div>
+                </div>`;
+            }
             return `<img src="${d.img}" alt="${d.name}" class="cloud-decor-fly" loading="lazy" decoding="async" draggable="false" />`;
         }).join('');
         const buffSummary = decors.length > 0 ? decors.map(d => d.shortBuff || d.buff).join(' • ') : 'Chưa gắn đồ trang trí';
@@ -1291,8 +1491,8 @@ const Game = {
             const res = await API.post('/api/garden/harvest', { slot_id: slotId, harvest_all: false });
             SoundFX.playHarvest();
             this.spawnFloatText(slotId, `✨ +${res.level_info?.exp_gained || 10} EXP`);
-            this.spawnFlyToHUD(slotId, 'assets/ui/icon_exp.png?v=202612260913', 'hud-exp-pill');
-            this.spawnFlyToHUD(slotId, 'assets/ui/icon_gold.png?v=202612260913', 'hud-gold-pill');
+            this.spawnFlyToHUD(slotId, 'assets/ui/icon_exp.png?v=202612261029', 'hud-exp-pill');
+            this.spawnFlyToHUD(slotId, 'assets/ui/icon_gold.png?v=202612261029', 'hud-gold-pill');
             this.applyState(res.state);
             if (window.CloudSync && CloudSync.ready) CloudSync.pushNow(this.state);
             this.toast(res.message);
@@ -1343,8 +1543,8 @@ const Game = {
             readyIds.slice(0, 6).forEach((sid, idx) => {
                 setTimeout(() => {
                     SoundFX.playHarvest();
-                    this.spawnFlyToHUD(sid, 'assets/ui/icon_exp.png?v=202612260913', 'hud-exp-pill');
-                    this.spawnFlyToHUD(sid, 'assets/ui/icon_gold.png?v=202612260913', 'hud-gold-pill');
+                    this.spawnFlyToHUD(sid, 'assets/ui/icon_exp.png?v=202612261029', 'hud-exp-pill');
+                    this.spawnFlyToHUD(sid, 'assets/ui/icon_gold.png?v=202612261029', 'hud-gold-pill');
                 }, idx * 80);
             });
             if (readyIds.length === 0) SoundFX.playHarvest();
@@ -1374,8 +1574,8 @@ const Game = {
             const res = await API.post('/api/garden/catch-bug', { slot_id: slotId });
             SoundFX.playHarvest();
             this.spawnFloatText(slotId, '✨ Bắt sâu thành công!');
-            this.spawnFlyToHUD(slotId, 'assets/ui/icon_gold.png?v=202612260913', 'hud-gold-pill');
-            this.spawnFlyToHUD(slotId, 'assets/ui/icon_exp.png?v=202612260913', 'hud-exp-pill');
+            this.spawnFlyToHUD(slotId, 'assets/ui/icon_gold.png?v=202612261029', 'hud-gold-pill');
+            this.spawnFlyToHUD(slotId, 'assets/ui/icon_exp.png?v=202612261029', 'hud-exp-pill');
             this.applyState(res.state);
             if (window.CloudSync && CloudSync.ready) CloudSync.pushNow(this.state);
             this.toast(res.message);
@@ -1398,7 +1598,7 @@ const Game = {
                 s.bug_type = null;
                 this.patchSlotDOM(s, false);
                 this.spawnFloatText(s.id, '🦋 +Vàng & Đá!');
-                this.spawnFlyToHUD(s.id, 'assets/ui/icon_gold.png?v=202612260913', 'hud-gold-pill');
+                this.spawnFlyToHUD(s.id, 'assets/ui/icon_gold.png?v=202612261029', 'hud-gold-pill');
             }
             if (window.CloudSync) CloudSync._bugGuardUntil = Date.now() + 6000;
             const res = await API.post('/api/garden/catch-bug', { catch_all: true });
@@ -1428,7 +1628,7 @@ const Game = {
     openPotPicker(slotId) {
         const myPots = (this.state.inventory || []).filter(i => i.item_type === 'pot' && i.quantity > 0);
         this.activeModal = null;
-        document.getElementById('modal-title').innerHTML = '<img src="assets/sprites/pot_royal_gold.png?v=202612260913" alt="" class="ui-inline-icon" /> Chọn Chậu Đặt Lên Tầng Mây';
+        document.getElementById('modal-title').innerHTML = '<img src="assets/sprites/pot_royal_gold.png?v=202612261029" alt="" class="ui-inline-icon" /> Chọn Chậu Đặt Lên Tầng Mây';
         let body = '';
         if (myPots.length === 0) {
             body = `
@@ -1451,7 +1651,7 @@ const Game = {
                     <div class="item-tags">
                         <span class="tag tag-green">⚡ +${pot?.speed_bonus || 0}% Tốc độ</span>
                         <span class="tag tag-blue">⭐ +${pot?.exp_bonus || 0}% EXP</span>
-                        <span class="tag tag-amber"><img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />+${pot?.gold_bonus || 0}% Vàng</span>
+                        <span class="tag tag-amber"><img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />+${pot?.gold_bonus || 0}% Vàng</span>
                     </div>
                     <button class="btn-glossy btn-green btn-sm" onclick="Game.placePot(${slotId}, '${item.item_code}')">Đặt Chậu Này</button>
                 </div>`;
@@ -1491,7 +1691,7 @@ const Game = {
         const haveCharm = this.getInvQty('special', 'lucky_charm');
 
         this.activeModal = null;
-        document.getElementById('modal-title').innerHTML = `<img src="assets/sprites/pot_royal_gold.png?v=202612260913" alt="" class="ui-inline-icon" /> ${pot?.name || 'Chậu Cây'} ${curLvl > 0 ? `(+${curLvl})` : ''}`;
+        document.getElementById('modal-title').innerHTML = `<img src="assets/sprites/pot_royal_gold.png?v=202612261029" alt="" class="ui-inline-icon" /> ${pot?.name || 'Chậu Cây'} ${curLvl > 0 ? `(+${curLvl})` : ''}`;
 
         let plantSection = '';
         if (plant) {
@@ -1518,7 +1718,7 @@ const Game = {
                 <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">
                     ${this.state.catalog.plants.filter(p => this.state.user.level >= p.unlock_level).slice(0, 8).map(p => `
                         <button class="btn-glossy btn-green btn-xs" onclick="Game.plantSeed(${slotId}, '${p.code}'); Game.closeModal()">
-                            ${p.name} (<img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />${p.seed_price})
+                            ${p.name} (<img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />${p.seed_price})
                         </button>
                     `).join('')}
                 </div>
@@ -1537,15 +1737,15 @@ const Game = {
                     <div class="item-tags" style="margin-top:4px;">
                         <span class="tag tag-green">⚡ Tổng tốc độ: +${(pot?.speed_bonus || 0) + curLvl * 4}%</span>
                         <span class="tag tag-blue">⭐ Tổng EXP: +${(pot?.exp_bonus || 0) + curLvl * 6}%</span>
-                        <span class="tag tag-amber"><img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />Tổng Vàng: +${(pot?.gold_bonus || 0) + curLvl * 5}%</span>
+                        <span class="tag tag-amber"><img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />Tổng Vàng: +${(pot?.gold_bonus || 0) + curLvl * 5}%</span>
                     </div>
                 </div>
             </div>
             ${curLvl < maxLvl ? `
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;font-weight:800;color:#6b3b1f;margin:8px 0;">
-                    <span>Chi phí: <strong><img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />${upGold}</strong></span>
+                    <span>Chi phí: <strong><img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />${upGold}</strong></span>
                     <span style="display:inline-flex;align-items:center;gap:4px;">
-                        <img src="assets/ui/item_star_stone.png?v=202612260913" width="22" height="22" alt="Đá" />
+                        <img src="assets/ui/item_star_stone.png?v=202612261029" width="22" height="22" alt="Đá" />
                         <strong>${upStone} Đá Sao</strong> (Có: ${haveStone})
                     </span>
                     <span>• Tỉ lệ: <strong>${baseRate}%</strong></span>
@@ -1553,7 +1753,7 @@ const Game = {
                 <div style="display:flex;flex-wrap:wrap;gap:8px;">
                     <button class="btn-glossy btn-amber btn-sm" onclick="Game.upgradePot(${slotId}, false)">🔨 Nâng Cấp Thường (${baseRate}%)</button>
                     <button class="btn-glossy btn-purple btn-sm" onclick="Game.upgradePot(${slotId}, true)">
-                        <img src="assets/ui/item_magic_dust.png?v=202612260913" width="20" height="20" alt="Bụi phép" />
+                        <img src="assets/ui/item_magic_dust.png?v=202612261029" width="20" height="20" alt="Bụi phép" />
                         Dùng Bụi Phép (+20% • Có: ${haveCharm})
                     </button>
                 </div>
@@ -1699,7 +1899,7 @@ const Game = {
         let html = `
         <div class="sub-tabs">
             <button class="sub-tab ${tab === 'collection' ? 'active' : ''}" onclick="Game.openModal('shop','collection')">📚 Thư Viện Chậu</button>
-            <button class="sub-tab ${tab === 'pots' ? 'active' : ''}" onclick="Game.openModal('shop','pots')"><img src="assets/sprites/pot_royal_gold.png?v=202612260913" alt="" class="ui-inline-icon" /> Chậu Cây</button>
+            <button class="sub-tab ${tab === 'pots' ? 'active' : ''}" onclick="Game.openModal('shop','pots')"><img src="assets/sprites/pot_royal_gold.png?v=202612261029" alt="" class="ui-inline-icon" /> Chậu Cây</button>
             <button class="sub-tab ${tab === 'seeds' ? 'active' : ''}" onclick="Game.openModal('shop','seeds')">🌱 Danh Mục Hạt Giống</button>
             <button class="sub-tab ${tab === 'decor' ? 'active' : ''}" onclick="Game.openModal('shop','decor')">🎀 Trang Trí Mây</button>
             <button class="sub-tab ${tab === 'special' ? 'active' : ''}" onclick="Game.openModal('shop','special')">✨ Vật Phẩm Hỗ Trợ</button>
@@ -1714,34 +1914,40 @@ const Game = {
             const floors = this.state.user.floors_unlocked || 2;
             const targetFl = Math.min(floors - 1, this.decorTargetFloor || 0);
             const equipped = data.floors[String(targetFl)] || [];
-            html += `
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;background:#fef3c7;padding:8px 12px;border-radius:14px;border:2px solid #f59e0b;">
-                <strong style="font-size:13px;color:#78350f;">☁️ Chọn tầng mây để gắn trang trí:</strong>
-                ${Array.from({ length: floors }, (_, i) => `
-                    <button class="sub-tab ${targetFl === i ? 'active' : ''}" style="font-size:12px;padding:3px 10px;" onclick="Game.decorTargetFloor=${i}; Game.renderModalContent()">Tầng ${i + 1}</button>
-                `).join('')}
-            </div>
-            <div class="cards-grid">` + DECOR_CATALOG.map(d => {
+            const classicDecors = DECOR_CATALOG.filter(d => !d.isPet);
+            const zodiacPets = DECOR_CATALOG.filter(d => d.isPet);
+            const renderCard = (d) => {
                 const owned = data.owned.includes(d.code);
                 const isOn = equipped.includes(d.code);
                 return `
-                <div class="item-card">
+                <div class="item-card ${d.isPet ? 'pet-shop-card' : ''}">
                     <div class="item-card-top">
                         <img src="${d.img}" alt="${d.name}" loading="lazy" decoding="async" style="width:58px;height:58px;object-fit:contain;" />
                         <div>
-                            <div class="item-card-title">${d.name}</div>
+                            <div class="item-card-title">${d.name} ${d.isPet ? `<span class="pet-sound-chip">"${d.soundText}"</span>` : ''}</div>
                             <div class="item-card-sub">${d.desc}</div>
                         </div>
                     </div>
                     <div class="item-tags">
-                        <span class="tag tag-purple">✨ ${d.buff}</span>
-                        <span class="tag tag-blue">${d.slot.startsWith('hang') ? 'Treo đáy mây' : (d.slot === 'edge' ? 'Mép đám mây' : 'Bay quanh mây')}</span>
+                        <span class="tag ${d.isPet ? 'tag-guard-pet' : 'tag-purple'}">${d.isPet ? d.buff : `✨ ${d.buff}`}</span>
+                        <span class="tag tag-blue">${d.isPet ? '🐾 Đi dạo trên mây' : (d.slot.startsWith('hang') ? 'Treo đáy mây' : (d.slot === 'edge' ? 'Mép đám mây' : 'Bay quanh mây'))}</span>
                     </div>
                     ${owned
-                        ? `<button class="btn-glossy ${isOn ? 'btn-red' : 'btn-green'} btn-sm" onclick="CloudDecor.toggleFloor(${targetFl}, '${d.code}')">${isOn ? `Tháo khỏi Tầng ${targetFl + 1}` : `🎀 Gắn lên Tầng ${targetFl + 1}`}</button>`
-                        : `<button class="btn-glossy btn-amber btn-sm" onclick="CloudDecor.buy('${d.code}')">Mua Trang Trí (<img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />${d.price})</button>`}
+                        ? `<button class="btn-glossy ${isOn ? 'btn-red' : 'btn-green'} btn-sm" onclick="CloudDecor.toggleFloor(${targetFl}, '${d.code}')">${isOn ? `Tháo khỏi Tầng ${targetFl + 1}` : (d.isPet ? `🐾 Cho lên Tầng ${targetFl + 1}` : `🎀 Gắn lên Tầng ${targetFl + 1}`)}</button>`
+                        : `<button class="btn-glossy btn-amber btn-sm" onclick="CloudDecor.buy('${d.code}')">${d.isPet ? 'Nhận Nuôi' : 'Mua Trang Trí'} (<img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />${d.price})</button>`}
                 </div>`;
-            }).join('') + `</div>`;
+            };
+            html += `
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;background:#fef3c7;padding:8px 12px;border-radius:14px;border:2px solid #f59e0b;">
+                <strong style="font-size:13px;color:#78350f;">☁️ Chọn tầng mây để gắn trang trí & thú cưng:</strong>
+                ${Array.from({ length: floors }, (_, i) => `
+                    <button class="sub-tab ${targetFl === i ? 'active' : ''}" style="font-size:12px;padding:3px 10px;" onclick="Game.decorTargetFloor=${i}; Game.renderModalContent()">Tầng ${i + 1}</button>
+                `).join('')}
+            </div>
+            <div class="decor-section-title">🎀 Trang Trí Tầng Mây (${classicDecors.length})</div>
+            <div class="cards-grid">${classicDecors.map(renderCard).join('')}</div>
+            <div class="decor-section-title" style="margin-top:16px;">🐾 Thú Cưng 12 Con Giáp — Giữ Nhà Chống Trộm 80% (${zodiacPets.length})</div>
+            <div class="cards-grid">${zodiacPets.map(renderCard).join('')}</div>`;
             return html;
         }
 
@@ -1767,7 +1973,7 @@ const Game = {
             </div>`;
             html += `<div class="cards-grid">` + filtered.map(pot => {
                 const locked = lvl < pot.unlock_level;
-                const priceStr = pot.price_diamonds > 0 ? `💎 ${pot.price_diamonds}` : `<img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />${pot.price_gold}`;
+                const priceStr = pot.price_diamonds > 0 ? `💎 ${pot.price_diamonds}` : `<img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />${pot.price_gold}`;
                 const elem = Sprites.getPotElement(pot);
                 return `
                 <div class="item-card">
@@ -1782,7 +1988,7 @@ const Game = {
                         ${elem.label ? `<span class="tag tag-purple">${elem.label}</span>` : ''}
                         <span class="tag tag-green">⚡ +${pot.speed_bonus}% Tốc độ</span>
                         <span class="tag tag-blue">⭐ +${pot.exp_bonus}% EXP</span>
-                        <span class="tag tag-amber"><img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />+${pot.gold_bonus}% Vàng</span>
+                        <span class="tag tag-amber"><img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />+${pot.gold_bonus}% Vàng</span>
                         <span class="tag tag-purple">🦋 +${pot.bug_bonus}% Bọ</span>
                     </div>
                     <button class="btn-glossy ${locked ? 'btn-gray' : 'btn-amber'} btn-sm" ${locked ? 'disabled' : ''} onclick="Game.buyShopItem('pot','${pot.code}',1)">
@@ -1792,8 +1998,8 @@ const Game = {
             }).join('') + `</div>`;
         } else if (tab === 'special') {
             const specials = [
-                { code: 'fertilizer', name: 'Phân Bón Thần Kỳ', desc: `Giảm ngay ${cfg.fertilizer_speedup_percent}% thời gian lớn của cây.`, price: `<img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />${cfg.fertilizer_price_gold}` },
-                { code: 'upgrade_stone', name: 'Đá Nâng Cấp Chậu', desc: 'Nguyên liệu cường hóa chậu cây lên +1 đến +5.', price: `<img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />${cfg.upgrade_stone_price_gold}` },
+                { code: 'fertilizer', name: 'Phân Bón Thần Kỳ', desc: `Giảm ngay ${cfg.fertilizer_speedup_percent}% thời gian lớn của cây.`, price: `<img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />${cfg.fertilizer_price_gold}` },
+                { code: 'upgrade_stone', name: 'Đá Nâng Cấp Chậu', desc: 'Nguyên liệu cường hóa chậu cây lên +1 đến +5.', price: `<img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />${cfg.upgrade_stone_price_gold}` },
                 { code: 'lucky_charm', name: 'Cỏ 4 Lá May Mắn', desc: 'Tăng thêm +20% tỉ lệ thành công khi cường hóa chậu.', price: `💎 ${cfg.lucky_charm_price_diamonds}` },
             ];
             html += `<div class="cards-grid">` + specials.map(sp => `
@@ -1840,8 +2046,8 @@ const Game = {
                     <div class="item-tags">
                         ${p.category === 'legendary' ? '<span class="tag tag-purple">✨ Phép Thuật</span>' : ''}
                         ${ownedSeeds > 0 ? `<span class="tag tag-green">🎒 Kho: x${ownedSeeds}</span>` : ''}
-                        <span class="tag tag-amber">Hạt: <img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />${p.seed_price}</span>
-                        <span class="tag tag-green">Bán: <img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />${p.sell_price} x${p.harvest_yield}</span>
+                        <span class="tag tag-amber">Hạt: <img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />${p.seed_price}</span>
+                        <span class="tag tag-green">Bán: <img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />${p.sell_price} x${p.harvest_yield}</span>
                         <span class="tag tag-blue">⏱ ${p.grow_time}s</span>
                         <span class="tag tag-purple">+${p.exp_reward} EXP</span>
                     </div>
@@ -1868,7 +2074,7 @@ const Game = {
         const shelves = [
             {
                 title: '💎 Bộ Chậu Đá Quý (5 Chậu)',
-                subtitle: 'Ghép từ: 1 Chậu Cơ Bản + 500<img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />+ 1 Đá Sao • Giảm 11%–14% thời gian, +8%–10% Vàng',
+                subtitle: 'Ghép từ: 1 Chậu Cơ Bản + 500<img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />+ 1 Đá Sao • Giảm 11%–14% thời gian, +8%–10% Vàng',
                 codes: ['quartz', 'agate', 'granite', 'jade_emerald', 'diamond_pot'],
                 tierType: 'gem',
                 cols: 5,
@@ -1882,21 +2088,21 @@ const Game = {
             },
             {
                 title: '♈ Bộ Hoàng Đạo 1 (6 Cung Đầu)',
-                subtitle: 'Tiến hóa từ: 1 Chậu Sao + 1.800<img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />+ 3 Đá Sao • Giảm 25%–30% thời gian, +20% Vàng & EXP, +30% chống trộm',
+                subtitle: 'Tiến hóa từ: 1 Chậu Sao + 1.800<img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />+ 3 Đá Sao • Giảm 25%–30% thời gian, +20% Vàng & EXP, +30% chống trộm',
                 codes: ['zodiac_aries', 'zodiac_taurus', 'zodiac_gemini', 'zodiac_cancer', 'zodiac_leo', 'zodiac_virgo'],
                 tierType: 'zodiac',
                 cols: 6,
             },
             {
                 title: '♎ Bộ Hoàng Đạo 2 (6 Cung Sau)',
-                subtitle: 'Tiến hóa từ: 1 Chậu Sao + 1.800<img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />+ 3 Đá Sao • Giảm 31%–35% thời gian, +20% Vàng & EXP, +30% chống trộm',
+                subtitle: 'Tiến hóa từ: 1 Chậu Sao + 1.800<img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />+ 3 Đá Sao • Giảm 31%–35% thời gian, +20% Vàng & EXP, +30% chống trộm',
                 codes: ['zodiac_libra', 'zodiac_scorpio', 'zodiac_sagittarius', 'zodiac_capricorn', 'zodiac_aquarius', 'zodiac_pisces'],
                 tierType: 'zodiac',
                 cols: 6,
             },
             {
                 title: '👑 Bộ Thần Thoại & Sự Kiện VIP (6 Chậu Siêu Cấp)',
-                subtitle: 'Tiến hóa từ: 1 Chậu Hoàng Đạo + 3.500<img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />+ 5 Đá Sao • Giảm 35%–45% thời gian, +30% Vàng & EXP, +50% chống trộm!',
+                subtitle: 'Tiến hóa từ: 1 Chậu Hoàng Đạo + 3.500<img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />+ 5 Đá Sao • Giảm 35%–45% thời gian, +30% Vàng & EXP, +50% chống trộm!',
                 codes: ['myth_zeus', 'myth_poseidon', 'myth_hades', 'myth_athena', 'myth_apollo', 'event_dragon_tet'],
                 tierType: 'myth',
                 cols: 6,
@@ -1911,7 +2117,7 @@ const Game = {
         <div class="pot-collection-banner">
             <div>
                 <strong>📚 Thư Viện Sưu Tầm Chậu Quý Hiếm: ${ownedTypes} / ${allCodes.length} mẫu (5 Kệ)</strong>
-                <div style="font-size:12px;color:#fef3c7;margin-top:2px;">Đá Sao hiện có: <strong>✨ x${stones}</strong> • Vàng: <strong><img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />${(this.state.user.gold || 0).toLocaleString()}</strong></div>
+                <div style="font-size:12px;color:#fef3c7;margin-top:2px;">Đá Sao hiện có: <strong>✨ x${stones}</strong> • Vàng: <strong><img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />${(this.state.user.gold || 0).toLocaleString()}</strong></div>
             </div>
             <button class="btn-glossy btn-amber btn-xs" onclick="Game.openModal('shop','special')">✨ Mua Đá Sao</button>
         </div>`;
@@ -1943,9 +2149,9 @@ const Game = {
                             ${owned ? `<span class="shelf-qty-badge">x${qty}</span>` : `<span class="shelf-lock-badge">🔒</span>`}
                             <div class="shelf-pot-art">${Sprites.pot(pot, 0, 66)}</div>
                             <div class="shelf-pot-name">${pot.name.replace('Chậu ', '')}</div>
-                            <div class="shelf-pot-stats">⚡-${pot.speed_bonus}% • <img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />+${pot.gold_bonus}%${guardTxt}</div>
+                            <div class="shelf-pot-stats">⚡-${pot.speed_bonus}% • <img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />+${pot.gold_bonus}%${guardTxt}</div>
                             <button class="btn-glossy ${owned ? 'btn-blue' : (shelf.tierType === 'myth' ? 'btn-gold' : 'btn-green')} btn-xs shelf-craft-btn" onclick="Game.craftRarePot('${code}')">
-                                ✨ Ghép (${goldCost}<img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />)
+                                ✨ Ghép (${goldCost}<img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />)
                             </button>
                         </div>`;
                     }).join('')}
@@ -2022,7 +2228,7 @@ const Game = {
                 <div style="flex:1;min-width:0;">
                     <div class="item-card-title" style="font-size:16px;">${plant.name}</div>
                     <div class="item-card-sub" style="margin-top:3px;">
-                        Đơn giá: <strong><img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />${plant.seed_price.toLocaleString('vi-VN')}</strong> / hạt
+                        Đơn giá: <strong><img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />${plant.seed_price.toLocaleString('vi-VN')}</strong> / hạt
                     </div>
                     <div style="font-size:12px;font-weight:800;color:#15803d;margin-top:2px;">
                         🎒 Đang có trong kho: <strong>x${owned}</strong> • Vàng hiện có: <strong>${(this.state.user.gold || 0).toLocaleString('vi-VN')}</strong>
@@ -2086,7 +2292,7 @@ const Game = {
         totalEl.classList.toggle('insufficient', !enough);
         totalEl.innerHTML = `
             <span>Tổng thanh toán:</span>
-            <span><img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />${total.toLocaleString('vi-VN')} ${!enough ? '(Thiếu Vàng!)' : ''}</span>`;
+            <span><img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />${total.toLocaleString('vi-VN')} ${!enough ? '(Thiếu Vàng!)' : ''}</span>`;
         confirmBtn.disabled = !enough;
     },
 
@@ -2113,9 +2319,9 @@ const Game = {
             <div class="sub-tabs" style="margin:0;">
                 <button class="sub-tab ${tab === 'crops' ? 'active' : ''}" onclick="Game.openModal('warehouse','crops')">🌸 Nông Sản</button>
                 <button class="sub-tab ${tab === 'products' ? 'active' : ''}" onclick="Game.openModal('warehouse','products')">🧁 Thành Phẩm</button>
-                <button class="sub-tab ${tab === 'other' ? 'active' : ''}" onclick="Game.openModal('warehouse','other')"><img src="assets/sprites/pot_royal_gold.png?v=202612260913" alt="" class="ui-inline-icon" /> Chậu & Hỗ Trợ</button>
+                <button class="sub-tab ${tab === 'other' ? 'active' : ''}" onclick="Game.openModal('warehouse','other')"><img src="assets/sprites/pot_royal_gold.png?v=202612261029" alt="" class="ui-inline-icon" /> Chậu & Hỗ Trợ</button>
             </div>
-            <button class="btn-glossy btn-blue btn-sm" onclick="Game.upgradeWarehouse()">⬆️ Mở Rộng Kho (+${cfg.warehouse_upgrade_step} chỗ • <img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />${cfg.warehouse_upgrade_cost})</button>
+            <button class="btn-glossy btn-blue btn-sm" onclick="Game.upgradeWarehouse()">⬆️ Mở Rộng Kho (+${cfg.warehouse_upgrade_step} chỗ • <img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />${cfg.warehouse_upgrade_cost})</button>
         </div>`;
 
         if (items.length === 0) {
@@ -2139,8 +2345,8 @@ const Game = {
                 </div>
                 ${sellPrice > 0 ? `
                 <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                    <button class="btn-glossy btn-amber btn-xs" onclick="Game.sellItem('${it.item_type}','${it.item_code}',1)">Bán 1 (<img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />${sellPrice})</button>
-                    <button class="btn-glossy btn-green btn-xs" onclick="Game.sellItem('${it.item_type}','${it.item_code}',${it.quantity})">Bán hết (<img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />${sellPrice * it.quantity})</button>
+                    <button class="btn-glossy btn-amber btn-xs" onclick="Game.sellItem('${it.item_type}','${it.item_code}',1)">Bán 1 (<img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />${sellPrice})</button>
+                    <button class="btn-glossy btn-green btn-xs" onclick="Game.sellItem('${it.item_type}','${it.item_code}',${it.quantity})">Bán hết (<img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />${sellPrice * it.quantity})</button>
                     <button class="btn-glossy btn-blue btn-xs" onclick="Game.promptMarketList('${it.item_type}','${it.item_code}',${it.quantity},${sellPrice})">🏪 Bày Chợ</button>
                 </div>` : ''}
             </div>`;
@@ -2213,7 +2419,7 @@ const Game = {
                             </div>
                         </div>
                         <button class="btn-glossy ${locked ? 'btn-gray' : 'btn-amber'} btn-sm" ${locked ? 'disabled' : ''} onclick="Game.buildMachine('${m.code}')">
-                            ${locked ? `🔒 Cấp ${m.unlock_level}` : `🔨 Xây Máy (<img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />${m.build_cost})`}
+                            ${locked ? `🔒 Cấp ${m.unlock_level}` : `🔨 Xây Máy (<img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />${m.build_cost})`}
                         </button>
                     </div>
                 </div>`;
@@ -2246,7 +2452,7 @@ const Game = {
                             ${Sprites.itemIcon('product', r.code, this.state.catalog, 42)}
                             <div>
                                 <div class="item-card-title">${r.name}</div>
-                                <div class="item-card-sub">⏱ ${r.craft_time}s • Bán <img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />${r.sell_price} • +${r.exp_reward} EXP</div>
+                                <div class="item-card-sub">⏱ ${r.craft_time}s • Bán <img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />${r.sell_price} • +${r.exp_reward} EXP</div>
                             </div>
                         </div>
                         <div class="item-tags">
@@ -2324,7 +2530,7 @@ const Game = {
                         <div>
                             <div class="item-card-title">${o.is_airship ? '🎈 ' : ''}${o.npc_name}</div>
                             <div class="item-card-sub">
-                                Phần thưởng: <strong><img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />${o.reward_gold}</strong> • <strong>⭐ +${o.reward_exp} EXP</strong>
+                                Phần thưởng: <strong><img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />${o.reward_gold}</strong> • <strong>⭐ +${o.reward_exp} EXP</strong>
                                 ${o.reward_diamonds > 0 ? ` • <strong>💎 +${o.reward_diamonds}</strong>` : ''}
                                 ${o.is_airship ? ' • <strong>🔷 +2 Đá Nâng Cấp</strong>' : ''}
                             </div>
@@ -2367,8 +2573,8 @@ const Game = {
             }
             for (let i = 0; i < 5; i++) {
                 setTimeout(() => {
-                    this.spawnFlyToHUD(0, 'assets/ui/icon_gold.png?v=202612260913', 'hud-gold-pill');
-                    if (i % 2 === 0) this.spawnFlyToHUD(0, 'assets/ui/icon_exp.png?v=202612260913', 'hud-exp-pill');
+                    this.spawnFlyToHUD(0, 'assets/ui/icon_gold.png?v=202612261029', 'hud-gold-pill');
+                    if (i % 2 === 0) this.spawnFlyToHUD(0, 'assets/ui/icon_exp.png?v=202612261029', 'hud-exp-pill');
                 }, i * 95);
             }
         } catch (e) { SoundFX.playError(); this.toast(e.message, 'error'); }
@@ -2401,8 +2607,8 @@ const Game = {
                     </div>
                 </div>
                 ${isMine
-                    ? `<button class="btn-glossy btn-red btn-xs" onclick="Game.cancelMarket(${m.id})">Thu Hồi (<img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />${m.total_price})</button>`
-                    : `<button class="btn-glossy btn-green btn-sm" onclick="Game.buyMarket(${m.id})">Mua Ngay (<img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />${m.total_price})</button>`}
+                    ? `<button class="btn-glossy btn-red btn-xs" onclick="Game.cancelMarket(${m.id})">Thu Hồi (<img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />${m.total_price})</button>`
+                    : `<button class="btn-glossy btn-green btn-sm" onclick="Game.buyMarket(${m.id})">Mua Ngay (<img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />${m.total_price})</button>`}
             </div>`;
         }).join('') + `</div>`;
         return html;
@@ -2570,14 +2776,26 @@ const Game = {
         const gid = (document.getElementById('sync-restore-input')?.value || '').trim().toUpperCase();
         if (!window.CloudSync) return;
         try {
+            const chk = await CloudSync.checkActiveSession(gid);
+            if (chk.conflict) {
+                const takeover = await this.promptSessionConflict(chk.session?.deviceLabel || 'thiết bị khác');
+                if (!takeover) return;
+                await CloudSync.requestForceSaveAndClaim(gid);
+            } else {
+                await CloudSync.claimActiveSession(gid);
+            }
             const cdata = await CloudSync.fetchGarden(gid);
             CloudSync.setGardenId(gid, this.state.user.username);
             if (cdata.decor) CloudDecor.save(cdata.decor);
+            CloudSync._isApplyingRemote = true;
+            CloudSync._lastAppliedRemoteAt = Number(cdata.updatedAt || Date.now());
             const imp = await API.post('/api/cloud/import', { cloud_data: cdata });
+            CloudSync._isApplyingRemote = false;
+            this.hideSessionDialog();
             SoundFX.playFanfare();
             this.closeModal();
             this.applyState(imp.state);
-            this.initCloudSyncForUser();
+            this.initCloudSyncForUser(true);
             this.toast(`☁️ Đã đồng bộ thành công vườn "${cdata.displayName}" (${gid})!`);
         } catch (err) {
             SoundFX.playError();
@@ -2611,7 +2829,7 @@ const Game = {
         return `
         <div class="sub-tabs">
             <button class="tab-btn ${tab === 'level' ? 'active' : ''}" onclick="Game.lbTab='level'; Game.renderModalContent()">⭐ Top Cấp Độ</button>
-            <button class="tab-btn ${tab === 'gold' ? 'active' : ''}" onclick="Game.lbTab='gold'; Game.renderModalContent()"><img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />Đại Gia Mây</button>
+            <button class="tab-btn ${tab === 'gold' ? 'active' : ''}" onclick="Game.lbTab='gold'; Game.renderModalContent()"><img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />Đại Gia Mây</button>
         </div>` + sorted.slice(0, 20).map((g, idx) => {
             const isMe = g.gardenId === myGid;
             const rankClass = idx < 3 ? `rank-card-${idx + 1}` : '';
@@ -2628,7 +2846,7 @@ const Game = {
                         <div>
                             <div class="item-card-title">${g.displayName} ${isMe ? '<span class="tag tag-amber">Bạn</span>' : ''} <code style="font-size:11px;color:#7c4a21;">#${g.gardenId}</code></div>
                             <div class="item-card-sub">
-                                <strong>Cấp ${g.level || 1}</strong> (${g.exp || 0} EXP) • <strong><img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />${(g.gold || 0).toLocaleString('vi-VN')}</strong>
+                                <strong>Cấp ${g.level || 1}</strong> (${g.exp || 0} EXP) • <strong><img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />${(g.gold || 0).toLocaleString('vi-VN')}</strong>
                                 ${ready > 0 ? ` • <span class="tag tag-green">🌸 ${ready} chín</span>` : ''}
                                 ${bugs > 0 ? ` • <span class="tag" style="background:#fee2e2;color:#b91c1c;">🐛 ${bugs} sâu</span>` : ''}
                             </div>
@@ -2648,7 +2866,7 @@ const Game = {
         }
         return `
         <p style="font-size:12.5px;font-weight:800;color:#6b3b1f;margin-bottom:10px;">
-            🌐 Danh sách Nhà Vườn trực tuyến (${list.length}) — Ghé thăm để <strong>💧 Tưới nước hộ (+20<img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />, +10 EXP)</strong> & <strong>🥅 Bắt sâu hộ (+30<img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />, +15 EXP)</strong> tối đa 5 lượt/ngày mỗi bạn!
+            🌐 Danh sách Nhà Vườn trực tuyến (${list.length}) — Ghé thăm để <strong>💧 Tưới nước hộ (+20<img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />, +10 EXP)</strong> & <strong>🥅 Bắt sâu hộ (+30<img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />, +15 EXP)</strong> tối đa 5 lượt/ngày mỗi bạn!
         </p>` + list.map((g, idx) => {
             const isMe = g.gardenId === myGid;
             const bugs = g.stats?.bugsCount || 0;
@@ -2662,7 +2880,7 @@ const Game = {
                         <div>
                             <div class="item-card-title">${g.displayName} ${isMe ? '<span class="tag tag-amber">Vườn của bạn</span>' : ''} <code style="font-size:11px;color:#7c4a21;">#${g.gardenId}</code></div>
                             <div class="item-card-sub">
-                                Cấp ${g.level || 1} • ☁️ ${g.floors_unlocked || 2} tầng • <img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />${(g.gold || 0).toLocaleString('vi-VN')}
+                                Cấp ${g.level || 1} • ☁️ ${g.floors_unlocked || 2} tầng • <img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />${(g.gold || 0).toLocaleString('vi-VN')}
                                 ${bugs > 0 ? ` • <span class="tag" style="background:#fee2e2;color:#b91c1c;">🐛 ${bugs} sâu bọ</span>` : ''}
                                 ${ready > 0 ? ` • <span class="tag tag-green">🌸 ${ready} hoa chín</span>` : ''}
                             </div>
@@ -2712,6 +2930,7 @@ const Game = {
             };
             this.closeModal();
             document.getElementById('bottom-dock')?.classList.add('hidden');
+            document.getElementById('blindbag-inbox-btn')?.classList.add('hidden');
             this.updateVisitBanner();
             document.getElementById('visit-banner').classList.remove('hidden');
             this.renderGarden();
@@ -2767,9 +2986,239 @@ const Game = {
         const btnW = document.getElementById('btn-help-friend');
         const btnB = document.getElementById('btn-bug-friend');
         const btnS = document.getElementById('btn-steal-friend');
+        const btnBB = document.getElementById('btn-blindbag-friend');
+        const bbQuotaEl = document.getElementById('visit-blindbag-quota');
+        const bbRem = window.CloudSync ? CloudSync.getBlindBagRemainingToday(this._cloudBlindBagSentDate || '') : 1;
         if (btnW) btnW.disabled = used >= 5;
         if (btnB) btnB.disabled = used >= 5;
         if (btnS) btnS.disabled = stolen >= 3;
+        if (bbQuotaEl) bbQuotaEl.textContent = `${bbRem}/1`;
+        if (btnBB) {
+            btnBB.disabled = bbRem <= 0;
+            btnBB.title = bbRem > 0 ? 'Tặng 1 Túi Mù miễn phí hôm nay (+30 EXP)' : 'Hôm nay bạn đã tặng hết lượt miễn phí (0/1)';
+        }
+    },
+
+    onBlindBagsUpdate(bags, cloudSentDate = '') {
+        this.pendingBlindBags = Array.isArray(bags) ? bags : [];
+        if (cloudSentDate) this._cloudBlindBagSentDate = cloudSentDate;
+        const btn = document.getElementById('blindbag-inbox-btn');
+        const cnt = document.getElementById('blindbag-inbox-count');
+        if (btn && cnt) {
+            const n = this.pendingBlindBags.length;
+            cnt.textContent = n;
+            btn.classList.toggle('hidden', n === 0 || !!this.visitingFriend);
+        }
+        if (this.visitingFriend) this.updateVisitBanner();
+    },
+
+    openBlindBagSendModal() {
+        if (!this.visitingFriend) return;
+        const ownerName = this.visitingFriend.owner.display_name || 'Chủ Vườn';
+        const rem = window.CloudSync ? CloudSync.getBlindBagRemainingToday(this._cloudBlindBagSentDate || '') : 1;
+        this.activeModal = 'blindbag_send';
+        document.getElementById('modal-title').textContent = `🎁 Tặng Túi Mù cho ${ownerName}`;
+        document.getElementById('modal-body').innerHTML = `
+        <div class="blindbag-modal-wrap">
+            <div class="blindbag-hero-glow">
+                <img src="assets/ui/blind_bag.png?v=202612261029" alt="Túi Mù Bí Ẩn" class="blindbag-hero-img" draggable="false" />
+            </div>
+            <h3 class="blindbag-title">Tặng Túi Mù cho ${ownerName}</h3>
+            <p class="blindbag-desc">"Túi mù sẽ ngẫu nhiên tất cả vật phẩm từ dỏm cho tới cực xịn. Tùy vào nhân phẩm của chủ vườn. He he he"</p>
+            <div class="blindbag-quota-pill ${rem > 0 ? 'has-free' : 'used-up'}">
+                ${rem > 0 ? '✨ Lượt miễn phí hôm nay: <strong>1/1 Free</strong> • Người tặng nhận <strong>+30 EXP</strong>' : '⏳ Hôm nay bạn đã dùng hết lượt miễn phí (0/1) — Reset lúc 00:00'}
+            </div>
+            <div class="blindbag-actions">
+                <button class="btn-glossy btn-cloud" onclick="Game.closeModal()">Để Sau</button>
+                <button id="btn-confirm-send-blindbag" class="btn-glossy btn-gold" onclick="Game.confirmSendBlindBag()" ${rem > 0 ? '' : 'disabled'}>
+                    ${rem > 0 ? '🎁 Tặng Ngay (Miễn phí 1/1)' : 'Đã Dùng Hết Lượt (0/1)'}
+                </button>
+            </div>
+        </div>`;
+        document.getElementById('modal-backdrop').classList.remove('hidden');
+        this.updatePausedClass();
+        SoundFX.playClick();
+    },
+
+    async confirmSendBlindBag() {
+        if (!this.visitingFriend || !window.CloudSync || this._sendingBlindBag) return;
+        this._sendingBlindBag = true;
+        const btn = document.getElementById('btn-confirm-send-blindbag');
+        if (btn) btn.disabled = true;
+        try {
+            const ownerName = this.visitingFriend.owner.display_name || 'Chủ Vườn';
+            await CloudSync.sendBlindBag(this.visitingFriend.gardenId, this.state?.user?.display_name);
+            const reward = await API.post('/api/friends/blindbag-send-reward', { exp: 30 });
+            if (reward?.state) this.applyState(reward.state);
+            SoundFX.playFanfare();
+            this.updateVisitBanner();
+            this.closeModal();
+            this.toast(`🎁 Đã gửi tặng 1 Túi Mù bí ẩn cho ${ownerName}! Bạn nhận +30 EXP!`);
+        } catch (e) {
+            SoundFX.playError();
+            this.toast(e.message, 'error');
+            if (btn) btn.disabled = false;
+        } finally {
+            this._sendingBlindBag = false;
+        }
+    },
+
+    _renderBlindBagPrizeArt(res) {
+        if (res.prize_type === 'gold') {
+            return `<img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="bb-prize-img" />`;
+        }
+        if (res.prize_type === 'diamonds') {
+            return this._diamondIconSVG(76);
+        }
+        if (res.prize_type === 'pot') {
+            const potObj = this.getPot(res.prize_code);
+            return Sprites.pot(potObj || { code: res.prize_code, name: res.prize_name }, 0, 86);
+        }
+        if (res.prize_type === 'seed') {
+            const pl = this.getPlant(res.prize_code);
+            return Sprites.plant(pl || { code: res.prize_code, name: res.prize_name }, 3, 76);
+        }
+        if (res.prize_code === 'fertilizer') {
+            return `<img src="assets/ui/item_magic_dust.png?v=202612261029" alt="Phân Bón" class="bb-prize-img" />`;
+        }
+        if (res.prize_code === 'upgrade_stone') {
+            return `<img src="assets/ui/item_star_stone.png?v=202612261029" alt="Đá Nâng Cấp" class="bb-prize-img" />`;
+        }
+        return `<img src="assets/ui/blind_bag.png?v=202612261029" alt="" class="bb-prize-img" />`;
+    },
+
+    openBlindBagUnboxModal() {
+        const bags = this.pendingBlindBags || [];
+        if (!bags.length) {
+            this.toast('Bạn không còn Túi Mù nào chưa khui!', 'info');
+            return;
+        }
+        const bag = bags[0];
+        this._activeBlindBag = bag;
+        this.activeModal = 'blindbag_unbox';
+        document.getElementById('modal-title').textContent = `🎁 Khui Túi Mù Bí Ẩn (${bags.length} túi)`;
+        document.getElementById('modal-body').innerHTML = `
+        <div class="blindbag-modal-wrap" id="blindbag-unbox-stage">
+            <div class="blindbag-sender-tag">💌 Quà tặng từ nhà vườn: <strong>${bag.fromName || 'Bạn Bè'}</strong></div>
+            <div class="blindbag-hero-glow" id="bb-unbox-hero">
+                <img src="assets/ui/blind_bag.png?v=202612261029" alt="Túi Mù" class="blindbag-hero-img" id="bb-unbox-img" draggable="false" />
+            </div>
+            <p class="blindbag-desc">"Túi mù sẽ ngẫu nhiên tất cả vật phẩm từ dỏm cho tới cực xịn. Tùy vào nhân phẩm của chủ vườn. He he he"</p>
+            <div class="blindbag-actions">
+                <button id="btn-do-unbox-blindbag" class="btn-glossy btn-gold btn-lg" onclick="Game.unboxCurrentBlindBag()">
+                    ✨ Khui Túi Mù Ngay!
+                </button>
+            </div>
+        </div>`;
+        document.getElementById('modal-backdrop').classList.remove('hidden');
+        this.updatePausedClass();
+        SoundFX.playClick();
+    },
+
+    async unboxCurrentBlindBag() {
+        if (this._unboxingBlindBag || !this._activeBlindBag) return;
+        this._unboxingBlindBag = true;
+        const bag = this._activeBlindBag;
+        const btn = document.getElementById('btn-do-unbox-blindbag');
+        const hero = document.getElementById('bb-unbox-hero');
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = '🎲 Đang kiểm tra nhân phẩm...';
+        }
+        if (hero) hero.classList.add('unboxing-shake');
+        SoundFX.playDrumroll();
+
+        // Roll prize & remove from Firebase in parallel while the 1.5s suspense animation plays!
+        let res = null;
+        let err = null;
+        const apiPromise = (async () => {
+            try {
+                res = await API.post('/api/friends/blindbag-open', { bag_id: bag.id });
+                if (window.CloudSync) await CloudSync.claimBlindBag(bag.id);
+            } catch (e) {
+                err = e;
+            }
+        })();
+
+        await Promise.all([apiPromise, new Promise(r => setTimeout(r, 1500))]);
+        this._unboxingBlindBag = false;
+
+        if (err || !res) {
+            SoundFX.playError();
+            this.toast(err?.message || 'Không thể khui Túi Mù lúc này!', 'error');
+            if (hero) hero.classList.remove('unboxing-shake');
+            if (btn) { btn.disabled = false; btn.textContent = '✨ Khui Túi Mù Ngay!'; }
+            return;
+        }
+
+        // Remove opened bag locally right away so badge updates immediately
+        this.pendingBlindBags = (this.pendingBlindBags || []).filter(b => b.id !== bag.id);
+        this.onBlindBagsUpdate(this.pendingBlindBags);
+        if (res.state) this.applyState(res.state);
+        SoundFX.playJackpotReveal(res.rarity);
+
+        const stage = document.getElementById('blindbag-unbox-stage');
+        const moreCount = this.pendingBlindBags.length;
+        if (stage) {
+            stage.innerHTML = `
+            <div class="blindbag-reveal-card rarity-${res.rarity}">
+                <div class="bb-rarity-badge rarity-${res.rarity}">${res.rarity_label}</div>
+                <div class="bb-prize-art">${this._renderBlindBagPrizeArt(res)}</div>
+                <div class="bb-prize-name">${res.amount > 1 && res.prize_type !== 'gold' && res.prize_type !== 'diamonds' ? `x${res.amount} ` : ''}${res.prize_name}</div>
+                <div class="bb-prize-sub">Đã tự động cộng thẳng vào kho của bạn!</div>
+            </div>
+            <div class="blindbag-actions">
+                ${moreCount > 0
+                    ? `<button class="btn-glossy btn-gold" onclick="Game.openBlindBagUnboxModal()">🎁 Khui Tiếp (${moreCount} túi)</button>`
+                    : `<button class="btn-glossy btn-green" onclick="Game.closeModal()">🎉 Tuyệt Vời!</button>`}
+            </div>`;
+        }
+        this.toast(`🎁 Khui Túi Mù trúng: ${res.amount > 1 && res.prize_type !== 'gold' && res.prize_type !== 'diamonds' ? `x${res.amount} ` : ''}${res.prize_name}!`);
+    },
+
+    showPetBubble(floorIdx, text, isAlert = false) {
+        const petEl = document.getElementById(`cloud-pet-${floorIdx}`);
+        const bubble = document.getElementById(`pet-bubble-${floorIdx}`);
+        if (petEl) {
+            petEl.classList.remove('pet-happy-jump');
+            void petEl.offsetWidth;
+            petEl.classList.add('pet-happy-jump');
+            clearTimeout(petEl._jumpTimer);
+            petEl._jumpTimer = setTimeout(() => petEl.classList.remove('pet-happy-jump'), 750);
+        }
+        if (bubble) {
+            bubble.textContent = text;
+            bubble.classList.toggle('alert-bubble', isAlert);
+            bubble.classList.remove('hidden');
+            clearTimeout(bubble._hideTimer);
+            bubble._hideTimer = setTimeout(() => bubble.classList.add('hidden'), isAlert ? 3200 : 2400);
+        }
+    },
+
+    async onPetTap(e, floorIdx, petCode, isVisiting = false) {
+        if (e) e.stopPropagation();
+        const pet = DECOR_CATALOG.find(d => d.code === petCode);
+        if (!pet) return;
+        SoundFX.playPetChirp();
+        this.showPetBubble(floorIdx, `${pet.name}: ${pet.soundText}~ ❤️`, false);
+        if (isVisiting) return;
+
+        // Reward +5 EXP (max 5 times/day)
+        const td = new Date().toISOString().slice(0, 10);
+        const key = `kvtm_pet_tap_${this.state?.user?.username || 'me'}_${td}`;
+        const used = Number(localStorage.getItem(key) || 0);
+        if (used < 5) {
+            localStorage.setItem(key, String(used + 1));
+            try {
+                const rew = await API.post('/api/friends/blindbag-send-reward', { exp: 5 });
+                if (rew?.state) {
+                    this.state = rew.state;
+                    this.renderHUD();
+                    if (window.CloudSync) CloudSync.schedulePush(this.state);
+                }
+                this.toast(`🐾 ${pet.name}: "${pet.soundText}~ ❤️" (+5 EXP • ${used + 1}/5 hôm nay)`, 'info');
+            } catch (err) {}
+        }
     },
 
     async stealVisitedFriend(slotId = null) {
@@ -2792,6 +3241,14 @@ const Game = {
             );
             this.updateVisitBanner();
             if (res.caught) {
+                if (res.blockedByPet) {
+                    SoundFX.playPetBark();
+                    const shout = `${res.petName} kêu vang: ${(res.petSound || 'Gâu gâu').toUpperCase()}! Đứng lại kẻ trộm!`;
+                    this.showPetBubble(res.floorIndex, `🚨 ${shout}`, true);
+                    this.spawnFloatText(target.id, `🛡️ ${res.petName} đuổi trộm!`);
+                    this.toast(`🛡️ ${shout}`, 'error');
+                    return;
+                }
                 SoundFX.playCaught();
                 this.spawnFloatText(target.id, '🚨 Bị phát hiện!');
                 this.toast(`🚨 Ôi không! Bị Tượng Thiên Thần / Chậu Quý phát hiện khi định hái ${res.plantName}!`, 'error');
@@ -2802,7 +3259,7 @@ const Game = {
             this.patchSlotDOM(target, true);
             SoundFX.playSteal();
             this.spawnFloatText(target.id, `🖐️ +1 ${res.plantName} & +15 EXP!`);
-            this.spawnFlyToHUD(target.id, 'assets/ui/icon_exp.png?v=202612260913', 'hud-exp-pill');
+            this.spawnFlyToHUD(target.id, 'assets/ui/icon_exp.png?v=202612261029', 'hud-exp-pill');
             this.toast(`😈 Hái trộm thành công +1 ${res.plantName} vào Kho & +15 EXP!`);
             API.post('/api/friends/steal-reward', { plant_code: res.plantCode, exp: res.exp }).then(rew => {
                 if (rew?.state) {
@@ -2834,8 +3291,8 @@ const Game = {
             this.updateVisitBanner();
             SoundFX.playWater();
             this.spawnFloatText(target.id, '💧 -15% giờ • +20🪙');
-            this.spawnFlyToHUD(target.id, 'assets/ui/icon_gold.png?v=202612260913', 'hud-gold-pill');
-            this.spawnFlyToHUD(target.id, 'assets/ui/icon_exp.png?v=202612260913', 'hud-exp-pill');
+            this.spawnFlyToHUD(target.id, 'assets/ui/icon_gold.png?v=202612261029', 'hud-gold-pill');
+            this.spawnFlyToHUD(target.id, 'assets/ui/icon_exp.png?v=202612261029', 'hud-exp-pill');
             this.toast(`💧 Đã tưới nước hộ ${this.visitingFriend.owner.display_name}! Nhận +20🪙 & +10 EXP!`);
             API.post('/api/friends/coop-reward', { gold: res.gold, exp: res.exp, drop_stone: false }).then(rew => {
                 if (rew?.state) {
@@ -2866,8 +3323,8 @@ const Game = {
             this.updateVisitBanner();
             SoundFX.playHarvest();
             this.spawnFloatText(target.id, res.dropStone ? '🥅 +30🪙 & +1 Đá Sao!' : '🥅 +30🪙 & +15 EXP!');
-            this.spawnFlyToHUD(target.id, 'assets/ui/icon_gold.png?v=202612260913', 'hud-gold-pill');
-            this.spawnFlyToHUD(target.id, 'assets/ui/icon_exp.png?v=202612260913', 'hud-exp-pill');
+            this.spawnFlyToHUD(target.id, 'assets/ui/icon_gold.png?v=202612261029', 'hud-gold-pill');
+            this.spawnFlyToHUD(target.id, 'assets/ui/icon_exp.png?v=202612261029', 'hud-exp-pill');
             this.toast(`🥅 Bắt sâu hộ thành công! Nhận +30🪙, +15 EXP${res.dropStone ? ' & +1 Đá Sao!' : '!'}`);
             API.post('/api/friends/coop-reward', { gold: res.gold, exp: res.exp, drop_stone: res.dropStone }).then(rew => {
                 if (rew?.state) {
@@ -2887,6 +3344,7 @@ const Game = {
         this.visitingFriend = null;
         document.getElementById('visit-banner').classList.add('hidden');
         document.getElementById('bottom-dock')?.classList.remove('hidden');
+        this.onBlindBagsUpdate(this.pendingBlindBags || []);
         this.renderGarden();
     },
 
@@ -2899,7 +3357,7 @@ const Game = {
             <div style="font-size:48px;margin-bottom:8px;">🎁🌤️</div>
             <h3 style="font-family:var(--font-display);font-size:22px;color:#5c2e14;">Chuỗi Điểm Danh: ${u.daily_streak} Ngày</h3>
             <p style="font-weight:700;color:#7c5233;margin:8px 0 18px;">
-                Quà hôm nay: <strong><img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />+${nextGold} Vàng</strong>, <strong>💎 +${cfg.daily_diamond_reward} Kim Cương</strong> & <strong>🧪 +2 Phân Bón Thần Kỳ</strong>!
+                Quà hôm nay: <strong><img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />+${nextGold} Vàng</strong>, <strong>💎 +${cfg.daily_diamond_reward} Kim Cương</strong> & <strong>🧪 +2 Phân Bón Thần Kỳ</strong>!
             </p>
             <button class="btn-glossy ${u.daily_available ? 'btn-green' : 'btn-gray'}" ${u.daily_available ? '' : 'disabled'} onclick="Game.claimDaily()">
                 ${u.daily_available ? '✨ Nhận Quà Điểm Danh Hôm Nay' : '✅ Đã Điểm Danh Hôm Nay'}
@@ -2924,7 +3382,7 @@ const Game = {
                 <div class="order-head">
                     <div>
                         <div class="item-card-title">${q.title}</div>
-                        <div class="item-card-sub">Tiến độ: <strong>${q.progress} / ${q.target}</strong> • Thưởng: <img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />${q.reward_gold} & 💎${q.reward_diamonds}</div>
+                        <div class="item-card-sub">Tiến độ: <strong>${q.progress} / ${q.target}</strong> • Thưởng: <img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />${q.reward_gold} & 💎${q.reward_diamonds}</div>
                     </div>
                     <button class="btn-glossy ${q.claimed ? 'btn-gray' : (done ? 'btn-green' : 'btn-gray')} btn-sm"
                             ${(!done || q.claimed) ? 'disabled' : ''} onclick="Game.claimQuest(${q.id})">
@@ -2969,17 +3427,17 @@ const Game = {
         const slot8Pot = this.getPot(slot8Code) || { code: slot8Code, name: 'Chậu Quý Hiếm' };
         const potAsset = Sprites.getPotSpriteAsset(slot8Pot);
         const potDir = potAsset.dir || 'sprites';
-        const potImgUrl = `assets/${potDir}/${potAsset.src}?v=202612260913`;
+        const potImgUrl = `assets/${potDir}/${potAsset.src}?v=202612261029`;
         const potFilter = potAsset.filter ? `filter:${potAsset.filter};` : '';
 
         const slices = [
-            { qty: 'x150', title: '150 Vàng', icon: `<img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="wheel-item-img" draggable="false" />`, c1: '#fef08a', c2: '#f59e0b' },
-            { qty: 'x450', title: '450 Vàng', icon: `<img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="wheel-item-img" draggable="false" />`, c1: '#fdba74', c2: '#ea580c' },
-            { qty: 'x900', title: '900 Vàng Lớn', icon: `<img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="wheel-item-img" draggable="false" />`, c1: '#fca5a5', c2: '#e11d48' },
+            { qty: 'x150', title: '150 Vàng', icon: `<img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="wheel-item-img" draggable="false" />`, c1: '#fef08a', c2: '#f59e0b' },
+            { qty: 'x450', title: '450 Vàng', icon: `<img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="wheel-item-img" draggable="false" />`, c1: '#fdba74', c2: '#ea580c' },
+            { qty: 'x900', title: '900 Vàng Lớn', icon: `<img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="wheel-item-img" draggable="false" />`, c1: '#fca5a5', c2: '#e11d48' },
             { qty: 'x4', title: '4 Kim Cương', icon: this._diamondIconSVG(34), c1: '#7dd3fc', c2: '#0284c7' },
             { qty: 'x10', title: '10 Kim Cương VIP', icon: this._diamondIconSVG(34), c1: '#c4b5fd', c2: '#7c3aed' },
-            { qty: 'x3', title: '3 Phân Bón Thần Kỳ', icon: `<img src="assets/ui/item_magic_dust.png?v=202612260913" alt="Phân Bón" class="wheel-item-img" draggable="false" />`, c1: '#86efac', c2: '#16a34a' },
-            { qty: 'x2', title: '2 Đá Sao Nâng Cấp', icon: `<img src="assets/ui/item_star_stone.png?v=202612260913" alt="Đá Nâng Cấp" class="wheel-item-img" draggable="false" />`, c1: '#f9a8d4', c2: '#db2777' },
+            { qty: 'x3', title: '3 Phân Bón Thần Kỳ', icon: `<img src="assets/ui/item_magic_dust.png?v=202612261029" alt="Phân Bón" class="wheel-item-img" draggable="false" />`, c1: '#86efac', c2: '#16a34a' },
+            { qty: 'x2', title: '2 Đá Sao Nâng Cấp', icon: `<img src="assets/ui/item_star_stone.png?v=202612261029" alt="Đá Nâng Cấp" class="wheel-item-img" draggable="false" />`, c1: '#f9a8d4', c2: '#db2777' },
             { qty: '★ VIP', title: slot8Pot.name, special: true, icon: `<img src="${potImgUrl}" alt="${slot8Pot.name}" class="wheel-item-img wheel-pot-img" style="${potFilter}" draggable="false" />`, c1: '#fffbeb', c2: '#d97706' },
         ];
 
@@ -3074,10 +3532,10 @@ const Game = {
 
             <div class="wheel-actions-row">
                 <button id="btn-spin-wheel" class="btn-glossy btn-green" onclick="Game.spinWheel()">
-                    🎡 Quay Ngay (<img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />${cost.toLocaleString('vi-VN')})
+                    🎡 Quay Ngay (<img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />${cost.toLocaleString('vi-VN')})
                 </button>
                 <button id="btn-reroll-wheel" class="btn-glossy btn-gold" onclick="Game.rerollWheelPot()" ${canReroll ? '' : 'title="Không đủ 1.000 Vàng"'}>
-                    🔄 Đổi Chậu Ô 8 (<img src="assets/ui/icon_gold.png?v=202612260913" alt="Vàng" class="gold-icon" />${rerollCost.toLocaleString('vi-VN')})
+                    🔄 Đổi Chậu Ô 8 (<img src="assets/ui/icon_gold.png?v=202612261029" alt="Vàng" class="gold-icon" />${rerollCost.toLocaleString('vi-VN')})
                 </button>
             </div>
         </div>`;
