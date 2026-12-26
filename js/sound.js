@@ -176,12 +176,54 @@ const SoundFX = {
         this.tone(1318.5, 0.14, 'sine', 0.07, 0.16);
     },
 
+    // Cute crunchy munch + happy sparkle chime when feeding a Zodiac pet!
+    playPetEat() {
+        this.tone(360, 0.055, 'triangle', 0.085, 0);
+        this.tone(440, 0.055, 'triangle', 0.08, 0.075);
+        this.tone(390, 0.055, 'triangle', 0.085, 0.15);
+        this.tone(659.25, 0.11, 'sine', 0.08, 0.24);
+        this.tone(880, 0.13, 'sine', 0.085, 0.32);
+        this.tone(1046.5, 0.18, 'triangle', 0.09, 0.40);
+    },
+
     // Energetic guard pet bark/alert when blocking a flower thief (80% guard)!
     playPetBark() {
         this.tone(520, 0.09, 'sawtooth', 0.07, 0);
         this.tone(680, 0.11, 'square', 0.07, 0.08);
         this.tone(520, 0.09, 'sawtooth', 0.07, 0.22);
         this.tone(760, 0.14, 'square', 0.08, 0.30);
+    },
+
+    // Deep warm rolling thunder rumble for Thunderstorm weather!
+    playThunder() {
+        const ctx = this.ensureCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const dur = 1.65;
+        const bufSize = Math.floor(ctx.sampleRate * dur);
+        const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        let last = 0;
+        for (let i = 0; i < bufSize; i++) {
+            const t = i / bufSize;
+            const white = Math.random() * 2 - 1;
+            last = (last + 0.06 * white) / 1.06;
+            const env = t < 0.06 ? (t / 0.06) : Math.pow(1 - t, 1.45) * (0.8 + 0.2 * Math.sin(t * 28));
+            data[i] = last * 3.4 * env;
+        }
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(340, now);
+        filter.frequency.exponentialRampToValueAtTime(85, now + dur);
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        src.start(now);
     },
 
     // Suspenseful 1.5s escalating drumroll & chime ticks for Mystery Blind Bag unboxing!

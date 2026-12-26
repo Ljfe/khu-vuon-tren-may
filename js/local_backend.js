@@ -735,6 +735,20 @@ const LocalBackend = {
                 this._addInv(db, uid, 'pot', pot.code, qty);
                 return { ok: true, message: `Đã mua ${qty} ${pot.name}!`, state: this._state(db, user) };
             }
+            if (body.item_type === 'pet_food') {
+                const fqty = Math.max(1, Math.min(999, Math.floor(Number(body.quantity || 1))));
+                const foods = {
+                    pet_food_basic: ['Bánh Quy Cỏ Mây', 150, 0],
+                    pet_food_deluxe: ['Súp Thần Tiên', 450, 0],
+                    pet_food_royal: ['Tiệc Hoàng Kim', 0, 8],
+                };
+                const f = foods[body.item_code];
+                if (!f) fail('Thức ăn thú cưng không hợp lệ');
+                if (user.gold < f[1] * fqty || user.diamonds < f[2] * fqty) fail('Không đủ Vàng hoặc Kim Cương');
+                user.gold -= f[1] * fqty; user.diamonds -= f[2] * fqty;
+                this._addInv(db, uid, 'pet_food', body.item_code, fqty);
+                return { ok: true, message: `+${fqty.toLocaleString()} ${f[0]}!`, state: this._state(db, user, false) };
+            }
             const sp = {
                 fertilizer: ['Phân Bón Thần Kỳ', Number(cfg.fertilizer_price_gold || 120), 0],
                 upgrade_stone: ['Đá Sao Nâng Cấp', Number(cfg.upgrade_stone_price_gold || 180), 0],
@@ -745,6 +759,14 @@ const LocalBackend = {
             user.gold -= sp[1] * qty; user.diamonds -= sp[2] * qty;
             this._addInv(db, uid, 'special', body.item_code, qty);
             return { ok: true, message: `Đã mua ${qty} ${sp[0]}!`, state: this._state(db, user) };
+        }
+        if (method === 'POST' && path === '/api/pets/consume-food') {
+            const foodCode = String(body.food_code || '').trim();
+            const qty = Math.max(1, Math.min(200, Math.floor(Number(body.quantity || 1))));
+            const have = this._getInv(db, uid, 'pet_food', foodCode);
+            if (have < qty) fail(`Không đủ thức ăn trong kho (cần ${qty}, hiện có ${have})`);
+            this._addInv(db, uid, 'pet_food', foodCode, -qty);
+            return { ok: true, state: this._state(db, user, false) };
         }
         if (method === 'POST' && path === '/api/warehouse/sell') {
             const qty = Math.max(1, Number(body.quantity || 1));

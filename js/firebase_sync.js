@@ -335,6 +335,13 @@ const CloudSync = {
         const readyCount = slots.filter(s => s.plant_code && now >= (s.planted_at || 0) + (s.grow_duration || 0)).length;
         const decor = (typeof CloudDecor !== "undefined") ? CloudDecor.load() : { owned: [], floors: {} };
         const ownedPets = (typeof PetInventory !== "undefined") ? PetInventory.load() : [];
+        const invArr = state.inventory || [];
+        const petFoods = {};
+        for (const it of invArr) {
+            if (it && it.item_type === "pet_food" && Number(it.quantity || 0) > 0) {
+                petFoods[it.item_code] = Number(it.quantity);
+            }
+        }
 
         return {
             gardenId: gid,
@@ -350,7 +357,8 @@ const CloudSync = {
             warehouse_capacity: u.warehouse_capacity || 60,
             wheel_pot_code: u.wheel_pot_code || "",
             garden_slots: slots,
-            inventory: state.inventory || [],
+            inventory: invArr,
+            petFoods,
             user_machines: state.user_machines || [],
             decor,
             ownedPets,
@@ -943,15 +951,16 @@ const CloudSync = {
             throw new Error("Chậu này đã bị hái trộm 1 lần rồi — không thể hái thêm để giữ hòa khí!");
         }
 
-        // 1. Check 12 Zodiac Guard Pet on this floor FIRST (80% anti-steal guard! Checks ownedPets first, falls back to legacy decor.floors)
+        // 1. Check 12 Zodiac Guard Pet on this floor FIRST (80% anti-steal ONLY when pet is FED: Date.now() < pet.fedUntil!)
         const floorDecor = data.decor?.floors?.[String(slot.floor_index)] || [];
         const ownedPetsArr = Array.isArray(data.ownedPets) ? data.ownedPets : Object.values(data.ownedPets || {});
         const guardPetInst = ownedPetsArr.find(p => p && p.floorIndex !== null && p.floorIndex !== undefined && Number(p.floorIndex) === Number(slot.floor_index));
         const guardPetCode = guardPetInst ? `pet_${guardPetInst.speciesId}` : floorDecor.find(c => String(c || "").startsWith("pet_"));
+        const isPetFed = guardPetInst ? (Number(guardPetInst.fedUntil || 0) > Date.now()) : false;
         const plantName = typeof plantNameLookup === "function" ? plantNameLookup(slot.plant_code) : slot.plant_code;
         const logs = Array.isArray(data.visitLog) ? data.visitLog.slice(-9) : [];
 
-        if (guardPetCode && Math.random() < 0.80) {
+        if (guardPetCode && isPetFed && Math.random() < 0.80) {
             const speciesId = String(guardPetCode).replace(/^pet_/, "");
             const petInfo = (typeof window !== "undefined" && Array.isArray(window.PET_CATALOG))
                 ? window.PET_CATALOG.find(d => d.speciesId === speciesId || d.code === guardPetCode)
@@ -963,7 +972,7 @@ const CloudSync = {
             logs.push({
                 fromId: this.gardenId,
                 fromName: thiefName || "Nhà Vườn",
-                action: `định hái trộm nhưng Thú cưng ${petName} đã dũng cảm đuổi cổ kẻ trộm ${thiefName || "Bạn"} bảo vệ vườn của bạn! 🛡️`,
+                action: `định hái trộm nhưng Linh thú ${petName} đã phát hiện và đuổi kẻ trộm ${thiefName || "Bạn"} đi! 🛡️`,
                 at: Date.now()
             });
             data.visitLog = logs;

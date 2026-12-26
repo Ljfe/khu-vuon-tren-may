@@ -49,7 +49,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 .auth-screen {
     position: fixed;
     inset: 0;
-    background: url('../assets/login_banner.jpg?v=202612261509') center/cover no-repeat;
+    background: url('../assets/login_banner.jpg?v=202612261554') center/cover no-repeat;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -326,7 +326,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     inset: 0;
     width: 100vw;
     height: 100vh;
-    background: url('../assets/sky_bg.png?v=202612261509') center/cover no-repeat;
+    background: url('../assets/sky_bg.png?v=202612261554') center/cover no-repeat;
     z-index: 0;
     overflow: hidden;
 }
@@ -821,8 +821,8 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     position: absolute;
     top: -32px;
     bottom: -24px;
-    left: clamp(-52px, -3vw, -34px);
-    width: clamp(132px, 14vw, 196px);
+    left: clamp(-24px, -1.2vw, -6px);
+    width: clamp(110px, 11.5vw, 156px);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -860,24 +860,80 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     pointer-events: none;
 }
 
-.cloud-island-img {
+.cloud-island-wrap {
     position: absolute;
     left: 0;
     right: 0;
-    bottom: -6px;
+    bottom: -8px;
+    height: 124px;
+    z-index: 0;
+    pointer-events: none;
+}
+.cloud-island-wrap.locked {
+    top: 0;
+    bottom: 0;
+    height: 100%;
+}
+.cloud-island-img {
+    position: absolute;
+    inset: 0;
     width: 100%;
-    height: 118px;
+    height: 100%;
     object-fit: fill;
     z-index: 0;
     pointer-events: none;
     filter: drop-shadow(0 10px 14px rgba(15, 65, 115, 0.28));
 }
 .cloud-island-img.locked {
-    top: 0;
-    bottom: 0;
-    height: 100%;
     filter: grayscale(0.75) brightness(0.92) drop-shadow(0 8px 12px rgba(15, 45, 85, 0.2));
 }
+/* Multi-Color Pastel Cloud Belly Rim (cycles cleanly across floors 1..5 -> infinite!) */
+.cloud-belly-tint {
+    position: absolute;
+    left: 2.5%;
+    right: 2.5%;
+    bottom: 6px;
+    height: 26px;
+    border-radius: 999px;
+    opacity: 0.72;
+    z-index: 1;
+    pointer-events: none;
+    filter: blur(5px);
+}
+.cloud-theme-1 .cloud-belly-tint { background: linear-gradient(90deg, #fde047, #fbbf24, #fde047); }
+.cloud-theme-2 .cloud-belly-tint { background: linear-gradient(90deg, #f9a8d4, #f472b6, #f9a8d4); }
+.cloud-theme-3 .cloud-belly-tint { background: linear-gradient(90deg, #67e8f9, #34d399, #67e8f9); }
+.cloud-theme-4 .cloud-belly-tint { background: linear-gradient(90deg, #d8b4fe, #a78bfa, #d8b4fe); }
+.cloud-theme-5 .cloud-belly-tint { background: linear-gradient(90deg, #fb7185, #fde047, #4ade80, #38bdf8, #c084fc); opacity: 0.82; }
+.cloud-island-wrap.locked .cloud-belly-tint { display: none; }
+
+/* Cute Cloud-Shaped Floor Number Badge tucked at bottom-right corner (ZingPlay authentic!) */
+.floor-cloud-badge {
+    position: absolute;
+    right: 10px;
+    bottom: 6px;
+    z-index: 9;
+    pointer-events: auto;
+    min-width: 36px;
+    height: 28px;
+    padding: 0 9px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #ffffff 0%, #e0f2fe 100%);
+    border: 2.5px solid #38bdf8;
+    color: #0369a1;
+    font-family: var(--font-display);
+    font-size: 13px;
+    font-weight: 900;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    box-shadow: 0 3px 0 rgba(2, 132, 199, 0.35), 0 4px 8px rgba(15, 45, 85, 0.22);
+    cursor: pointer;
+    transition: transform 0.14s;
+}
+.floor-cloud-badge:hover { transform: scale(1.12); }
+.floor-cloud-badge.has-buff { border-color: #f59e0b; color: #92400e; background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%); }
 .floating-airship-img {
     width: 108px;
     height: auto;
@@ -1010,7 +1066,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     grid-template-columns: repeat(6, 1fr);
     gap: 8px;
     align-items: end;
-    padding: 28px 6px 0;
+    padding: 28px 44px 0 clamp(178px, 19.5vw, 224px);
     pointer-events: none;
 }
 
@@ -3011,6 +3067,84 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     animation: petBreathe 2.2s ease-in-out infinite !important;
 }
 
+/* Hungry State: Pet curls up quietly in the left corner of the cloud with tired breathing & pulsing hunger bubble! */
+.cloud-pet-lane[data-state="hungry"] .pet-mover {
+    animation: none !important;
+    transform: translate3d(3%, 0, 0) !important;
+}
+.cloud-pet-lane[data-state="hungry"] .pet-sprite-flip {
+    animation: none !important;
+    transform: scaleX(1) !important;
+}
+.cloud-pet-lane[data-state="hungry"] .pet-sprite {
+    animation: petHungryRest 2.6s ease-in-out infinite !important;
+    filter: saturate(0.72) brightness(0.94);
+}
+@keyframes petHungryRest {
+    0%, 100% { transform: translate3d(0, 4px, 0) scale(1.04, 0.88) rotate(-2deg); }
+    50%      { transform: translate3d(0, 6px, 0) scale(1.08, 0.84) rotate(2deg); }
+}
+.pet-hunger-bubble {
+    position: absolute;
+    bottom: 62px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #fff7ed 0%, #ffedd5 100%);
+    border: 2px solid #ef4444;
+    color: #b91c1c;
+    font-size: 11px;
+    font-weight: 900;
+    white-space: nowrap;
+    box-shadow: 0 3px 8px rgba(239, 68, 68, 0.32);
+    pointer-events: none;
+    z-index: 12;
+    animation: hungerPulse 1.5s ease-in-out infinite;
+}
+@keyframes hungerPulse {
+    0%, 100% { transform: translateX(-50%) translateY(0) scale(1); }
+    50%      { transform: translateX(-50%) translateY(-4px) scale(1.08); }
+}
+.pet-heart-fx {
+    position: fixed;
+    pointer-events: none;
+    z-index: 105;
+    font-size: 19px;
+    animation: petHeartRise 1.05s ease-out forwards;
+}
+@keyframes petHeartRise {
+    0%   { transform: translate3d(var(--hx, 0px), 0, 0) scale(0.5); opacity: 0; }
+    20%  { opacity: 1; }
+    100% { transform: translate3d(calc(var(--hx, 0px) * 1.4), -54px, 0) scale(1.25); opacity: 0; }
+}
+.pet-feed-status-bar {
+    height: 12px;
+    border-radius: 999px;
+    background: #e5e7eb;
+    overflow: hidden;
+    border: 1.5px solid #cbd5e1;
+    margin: 6px 0;
+}
+.pet-feed-status-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #22c55e, #84cc16);
+    border-radius: 999px;
+    transition: width 0.3s ease;
+}
+.feed-all-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+    border: 2px solid #f59e0b;
+    border-radius: 14px;
+    padding: 8px 12px;
+    margin: 8px 0 10px;
+}
+
 /* Joyful Happy Jump + Wiggle when tapped! */
 .pet-actor.pet-happy-jump .pet-sprite {
     animation: petHappyJump 0.68s cubic-bezier(0.2, 1.5, 0.4, 1) !important;
@@ -3307,11 +3441,11 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     padding-left: 0 !important;
 }
 .beanstalk-spine {
-    left: 50% !important;
-    transform: translateX(-50%) !important;
-    width: clamp(128px, 15vw, 196px) !important;
+    left: clamp(18px, 2.5vw, 38px) !important;
+    transform: none !important;
+    width: clamp(160px, 16.5vw, 204px) !important;
     z-index: 1 !important;
-    opacity: 0.96;
+    opacity: 0.99;
 }
 .floors-container {
     position: relative;
@@ -3354,9 +3488,9 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
         opacity: 0.58;
     }
     .beanstalk-spine {
-        left: 50% !important;
-        transform: translateX(-50%) !important;
-        width: 28vw !important;
+        left: 6px !important;
+        transform: none !important;
+        width: clamp(64px, 17vw, 76px) !important;
     }
     .floor-medallion-badge {
         font-size: 10.5px;
@@ -3675,7 +3809,7 @@ body.battery-saver .bloom-fx-wrap {
 }
 .beanstalk-repeat-mid {
     width: 100%;
-    background-image: url('../assets/sprites/beanstalk_segment.png?v=202612261509');
+    background-image: url('../assets/sprites/beanstalk_segment.png?v=202612261554');
     background-repeat: repeat-y;
     background-size: 100% auto;
     background-position: top center;
@@ -4056,10 +4190,10 @@ body.battery-saver .bloom-fx-wrap {
         max-width: 100%;
     }
     .beanstalk-spine {
-        left: 50% !important;
-        transform: translateX(-50%) !important;
-        width: 28vw !important;
-        opacity: 0.92;
+        left: 6px !important;
+        transform: none !important;
+        width: clamp(64px, 17vw, 76px) !important;
+        opacity: 0.98;
     }
     .beanstalk-piece { width: 100%; }
 
@@ -4068,7 +4202,9 @@ body.battery-saver .bloom-fx-wrap {
         padding: 4px 2vw 16px;
         min-height: clamp(134px, 16vh, 158px);
     }
-    .cloud-island-img { height: clamp(66px, 8.2vh, 82px); bottom: -4px; }
+    .cloud-island-wrap { left: 0; right: 0; height: clamp(74px, 9vh, 90px); bottom: -4px; }
+    .cloud-belly-tint { height: 20px; bottom: 5px; }
+    .floor-cloud-badge { right: 4px; bottom: 3px; min-width: 26px; height: 22px; font-size: 11px; padding: 0 6px; border-width: 2px; }
     .floor-header { padding: 0 2px; gap: 4px; margin-bottom: 0; }
     .floor-badge { font-size: clamp(11px, 2.9vw, 12.5px); padding: 2px 9px; }
     .floor-decor-buffs { display: none; }
@@ -4078,11 +4214,11 @@ body.battery-saver .bloom-fx-wrap {
     .cloud-decor-hang.hang-right { right: 7vw; }
     .cloud-decor-fly { width: 10vw; right: 2vw; top: -8px; }
 
-    /* ALL 6 POTS IN ONE SINGLE ROW ON THE CLOUD ISLAND! */
+    /* ALL 6 POTS IN ONE SINGLE ROW ON THE CLOUD ISLAND (clear of left Beanstalk deeply nested inside cloud!) */
     .slots-row {
         grid-template-columns: repeat(6, minmax(0, 1fr));
         gap: 0.5vw;
-        padding: 18px 0.5vw 0;
+        padding: 18px 18px 0 clamp(62px, 16.5vw, 76px);
     }
     .garden-slot,
     .pot-slot {
@@ -4236,4 +4372,247 @@ body.battery-saver .bloom-fx-wrap {
     .med-icon { font-size: 15px; }
     .slot-pot-wrap { transform: scale(0.52); }
     .slot-plant-wrap { bottom: 22px; transform: scale(0.49); }
+}
+
+
+/* ================= DAY/NIGHT CYCLE & 6 GPU WEATHER MODES (ZERO-LAG BATTERY SAFE) ================= */
+.weather-switcher-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+}
+.btn-weather-hud {
+    background: linear-gradient(180deg, #fef08a 0%, #f59e0b 100%) !important;
+    border: 2.5px solid #fffbeb !important;
+    font-size: 17px !important;
+    box-shadow: 0 3px 0 #b45309, 0 5px 10px rgba(0, 0, 0, 0.22);
+}
+body.sky-night .btn-weather-hud {
+    background: linear-gradient(180deg, #6366f1 0%, #312e81 100%) !important;
+    border-color: #c7d2fe !important;
+    box-shadow: 0 3px 0 #1e1b4b, 0 5px 10px rgba(0, 0, 0, 0.35);
+}
+.weather-menu {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    width: 215px;
+    padding: 8px;
+    border-radius: 18px;
+    background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+    border: 3px solid #b45309;
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.35), inset 0 2px 0 #ffffff;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    z-index: 120;
+}
+.weather-menu-title {
+    font-family: var(--font-display);
+    font-size: 12.5px;
+    font-weight: 900;
+    color: #78350f;
+    text-align: center;
+    padding-bottom: 4px;
+    border-bottom: 1.5px dashed #f59e0b;
+}
+.weather-opt {
+    border: 2px solid #fde68a;
+    background: #ffffff;
+    color: #5c2b0c;
+    font-family: var(--font-body);
+    font-size: 12.5px;
+    font-weight: 800;
+    padding: 6px 10px;
+    border-radius: 12px;
+    text-align: left;
+    cursor: pointer;
+    transition: transform 0.12s, background 0.12s;
+}
+.weather-opt:hover {
+    background: #fef9c3;
+    transform: translateX(2px);
+}
+.weather-opt.active {
+    background: linear-gradient(180deg, #fde047, #f59e0b);
+    border-color: #92400e;
+    color: #fff;
+    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
+}
+
+/* Sky Backdrop Smooth Day / Night / Storm Transitions */
+.sky-backdrop {
+    transition: filter 0.8s ease, background 0.8s ease;
+}
+body.sky-night .sky-backdrop {
+    background: radial-gradient(circle at 76% 14%, #312e81 0%, #1e1b4b 38%, #0f172a 78%, #020617 100%) !important;
+}
+body.sky-night .sky-backdrop::before {
+    opacity: 0.16 !important;
+    filter: hue-rotate(190deg) brightness(0.45) saturate(1.3);
+}
+body.sky-night .sun-glow,
+body.sky-night .sun-rays {
+    opacity: 0 !important;
+}
+body.sky-night .parallax-cloud {
+    filter: brightness(0.55) hue-rotate(195deg) saturate(1.25);
+    opacity: 0.45;
+}
+body.sky-night .bloom-fx-wrap,
+body.sky-night .slot-pot-wrap {
+    filter: drop-shadow(0 0 8px rgba(254, 240, 138, 0.48)) !important;
+}
+
+/* Night Stars & Glowing Moon */
+.night-stars,
+.night-moon {
+    position: absolute;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.8s ease;
+}
+body.sky-night .night-stars {
+    inset: 0;
+    opacity: 0.92;
+    background-image:
+        radial-gradient(2px 2px at 12% 14%, #fff 90%, transparent),
+        radial-gradient(2.5px 2.5px at 26% 24%, #fef08a 90%, transparent),
+        radial-gradient(1.5px 1.5px at 42% 10%, #e0f2fe 90%, transparent),
+        radial-gradient(2px 2px at 58% 18%, #fff 90%, transparent),
+        radial-gradient(2.5px 2.5px at 74% 28%, #fef08a 90%, transparent),
+        radial-gradient(1.8px 1.8px at 88% 12%, #fff 90%, transparent),
+        radial-gradient(2px 2px at 18% 46%, #e0f2fe 90%, transparent),
+        radial-gradient(1.5px 1.5px at 35% 38%, #fff 90%, transparent),
+        radial-gradient(2.2px 2.2px at 66% 42%, #fef08a 90%, transparent),
+        radial-gradient(1.8px 1.8px at 92% 40%, #fff 90%, transparent),
+        radial-gradient(2px 2px at 8% 68%, #fff 90%, transparent),
+        radial-gradient(1.6px 1.6px at 82% 62%, #e0f2fe 90%, transparent);
+    animation: starTwinkle 4.5s ease-in-out infinite alternate;
+}
+@keyframes starTwinkle {
+    0%   { opacity: 0.65; }
+    100% { opacity: 1; }
+}
+body.sky-night .night-moon {
+    top: 64px;
+    right: 12%;
+    width: 68px;
+    height: 68px;
+    border-radius: 50%;
+    opacity: 0.95;
+    background: radial-gradient(circle at 35% 35%, #ffffff 0%, #fef9c3 55%, #fde047 100%);
+    box-shadow: 0 0 26px rgba(254, 240, 138, 0.75), 0 0 60px rgba(147, 197, 253, 0.35);
+}
+
+/* Weather Sky Overlays (Storm / Thunder / Rain / Snow) */
+body.weather-rain .sky-backdrop { filter: saturate(0.85) brightness(0.92); }
+body.weather-storm .sky-backdrop,
+body.weather-thunder .sky-backdrop { filter: saturate(0.68) brightness(0.74) contrast(1.06); }
+body.weather-snow .sky-backdrop { filter: saturate(0.82) brightness(1.04); }
+
+/* Stronger Plant Sway in Wind / Storm / Thunder */
+body.weather-wind .sway-bloom,
+body.weather-wind .sway-med,
+body.weather-storm .sway-bloom,
+body.weather-thunder .sway-bloom {
+    animation-duration: 1.35s !important;
+}
+
+/* Weather Particle Layer (Max 26 GPU-only particles, auto-paused in body.game-paused!) */
+.weather-layer {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 3;
+}
+.w-raindrop {
+    position: absolute;
+    top: -12%;
+    width: 2px;
+    height: 22px;
+    border-radius: 2px;
+    background: linear-gradient(180deg, rgba(224, 242, 254, 0), rgba(186, 230, 253, 0.85));
+    animation: wRainFall linear infinite;
+    will-change: transform;
+}
+body.weather-storm .w-raindrop,
+body.weather-thunder .w-raindrop {
+    height: 28px;
+    width: 2.5px;
+    background: linear-gradient(180deg, rgba(224, 242, 254, 0), rgba(224, 242, 254, 0.95));
+}
+@keyframes wRainFall {
+    0%   { transform: translate3d(0, 0, 0) rotate(14deg); opacity: 0.9; }
+    100% { transform: translate3d(-110px, 118vh, 0) rotate(14deg); opacity: 0.4; }
+}
+
+.w-snowflake {
+    position: absolute;
+    top: -8%;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #ffffff 35%, rgba(224, 242, 254, 0.55) 100%);
+    animation: wSnowFall linear infinite;
+    will-change: transform;
+}
+@keyframes wSnowFall {
+    0%   { transform: translate3d(0, 0, 0); opacity: 0.95; }
+    50%  { transform: translate3d(26px, 56vh, 0); opacity: 0.9; }
+    100% { transform: translate3d(-18px, 114vh, 0); opacity: 0.4; }
+}
+
+.w-leaf {
+    position: absolute;
+    left: -8%;
+    font-size: 16px;
+    animation: wWindBlow linear infinite;
+    will-change: transform;
+}
+@keyframes wWindBlow {
+    0%   { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
+    12%  { opacity: 0.95; }
+    88%  { opacity: 0.9; }
+    100% { transform: translate3d(118vw, 22vh, 0) rotate(420deg); opacity: 0; }
+}
+
+/* Branching SVG Lightning Bolt + 0.15s Screen Flash */
+.lightning-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 2;
+    overflow: hidden;
+}
+.lightning-bolt-svg {
+    position: absolute;
+    top: 0;
+    width: 150px;
+    height: 62vh;
+    pointer-events: none;
+    animation: boltStrike 0.42s ease-out forwards;
+}
+@keyframes boltStrike {
+    0%   { opacity: 0; transform: scaleY(0.85); }
+    14%  { opacity: 1; transform: scaleY(1); }
+    32%  { opacity: 0.35; }
+    48%  { opacity: 1; }
+    100% { opacity: 0; }
+}
+.lightning-flash {
+    position: fixed;
+    inset: 0;
+    background: rgba(254, 252, 232, 0.55);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 4;
+}
+.lightning-flash.active {
+    animation: skyFlash 0.16s ease-out forwards;
+}
+@keyframes skyFlash {
+    0%   { opacity: 0.62; }
+    100% { opacity: 0; }
 }
