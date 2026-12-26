@@ -52,6 +52,7 @@ const CloudSync = {
     _lastSeenLogAt: Number(localStorage.getItem("kvtm_last_log_at") || 0),
     _isApplyingRemote: false,
     _initialSyncDone: false,
+    isCloudLoaded: false,
     _lastPushedAt: 0,
     _lastAppliedRemoteAt: 0,
     _bugGuardUntil: 0,
@@ -356,9 +357,38 @@ const CloudSync = {
         };
     },
 
-    // Debounced 500ms batch push to Firebase Realtime Database (STRICT single-session ownership guard!)
+    // Safe Schema Migration: merge cloud data onto default schema without ever wiping existing progress!
+    safeMergeCloudData(remote) {
+        if (!remote || typeof remote !== "object") return null;
+        const defaultDecor = { owned: [], floors: {}, petCustom: {} };
+        const rawDecor = (remote.decor && typeof remote.decor === "object") ? remote.decor : {};
+        const mergedDecor = {
+            ...defaultDecor,
+            ...rawDecor,
+            owned: Array.isArray(rawDecor.owned) ? rawDecor.owned : Object.values(rawDecor.owned || {}),
+            floors: (rawDecor.floors && typeof rawDecor.floors === "object") ? rawDecor.floors : {},
+            petCustom: (rawDecor.petCustom && typeof rawDecor.petCustom === "object") ? rawDecor.petCustom : {}
+        };
+        return {
+            level: 1,
+            exp: 0,
+            gold: 1200,
+            diamonds: 35,
+            reputation: 0,
+            floors_unlocked: 2,
+            warehouse_capacity: 60,
+            wheel_pot_code: "",
+            ...remote,
+            decor: mergedDecor,
+            garden_slots: Array.isArray(remote.garden_slots) ? remote.garden_slots.filter(Boolean) : Object.values(remote.garden_slots || {}).filter(Boolean),
+            inventory: Array.isArray(remote.inventory) ? remote.inventory.filter(Boolean) : Object.values(remote.inventory || {}).filter(Boolean),
+            user_machines: Array.isArray(remote.user_machines) ? remote.user_machines.filter(Boolean) : Object.values(remote.user_machines || {}).filter(Boolean),
+        };
+    },
+
+    // Debounced 500ms batch push to Firebase Realtime Database (STRICT isCloudLoaded + single-session ownership guard!)
     schedulePush(state) {
-        if (!rtdb || !state || !state.user || this._isApplyingRemote || !this._initialSyncDone) return;
+        if (!rtdb || !state || !state.user || this._isApplyingRemote || !this._initialSyncDone || !this.isCloudLoaded) return;
         if (!this._sessionOwned || this._sessionEvicted) return;
         clearTimeout(this._pushTimer);
         this._pushTimer = setTimeout(() => this.pushNow(state), 500);
@@ -383,6 +413,8 @@ const CloudSync = {
 
     async pushNow(state, forceEmergency = false) {
         if (!rtdb || !state || !state.user) return false;
+        // ABSOLUTE ZERO-ROLLBACK RULE: NEVER write to Firebase before initial cloud load completes!
+        if (!this.isCloudLoaded) return false;
         // Absolute anti-overwrite rule: refuse writes if this tab does not own activeSession!
         if (!forceEmergency && (!this._sessionOwned || this._sessionEvicted)) return false;
         if (!forceEmergency && this._activeRemoteSessionId && this._activeRemoteSessionId !== this.getSessionId()) {
@@ -477,6 +509,18 @@ const CloudSync = {
         return this._gardenCache[String(gid).trim().toUpperCase()] || null;
     },
 
+    // Fetch garden by 6-char Garden ID; returns null if genuinely not found on Firebase (throws on network error!)
+    async fetchGardenOrNull(gid) {
+        if (!rtdb) throw new Error("Chưa kết nối được Firebase");
+        gid = String(gid || "").trim().toUpperCase();
+        if (gid.length !== 6) return null;
+        const snap = await get(ref(rtdb, `gardens/${gid}`));
+        if (!snap.exists()) return null;
+        const val = this.safeMergeCloudData(snap.val());
+        this._gardenCache[gid] = val;
+        return val;
+    },
+
     // Restore / link a garden by 6-char Garden ID (PC <-> iPhone sync!)
     async fetchGarden(gid) {
         if (!rtdb) throw new Error("Chưa kết nối được Firebase");
@@ -484,7 +528,7 @@ const CloudSync = {
         if (gid.length !== 6) throw new Error("Mã ID vườn gồm đúng 6 ký tự (VD: SKY49A)");
         const snap = await get(ref(rtdb, `gardens/${gid}`));
         if (!snap.exists()) throw new Error(`Không tìm thấy khu vườn có mã ID "${gid}"`);
-        const val = snap.val();
+        const val = this.safeMergeCloudData(snap.val());
         this._gardenCache[gid] = val;
         return val;
     },
@@ -1434,22 +1478,53 @@ const CloudSync = {
         if (!rtdb || !targetGid) throw new Error("Chưa kết nối Firebase hoặc thiếu Mã Vườn");
         const gid = String(targetGid).trim().toUpperCase();
         const mailId = "mail_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+        const itemsList = Array.isArray(payload.items) && payload.items.length > 0
+            ? payload.items.map(it => ({
+                itemType: it.itemType || "currency",
+                itemId: it.itemId || "gold",
+                itemName: it.itemName || it.itemId || "Quà Tặng",
+                amount: Math.max(1, Number(it.amount || 1)),
+                customName: it.customName || "",
+                customSound: it.customSound || ""
+            }))
+            : null;
+        const first = itemsList ? itemsList[0] : payload;
         const mailObj = {
             id: mailId,
             sender: payload.sender || "Quản Trị Viên (Admin)",
             title: payload.title || "Quà Tặng Từ Quản Trị Viên",
             message: payload.message || "",
-            itemType: payload.itemType || "currency",
-            itemId: payload.itemId || "gold",
-            itemName: payload.itemName || payload.itemId || "Quà Tặng",
-            amount: Math.max(1, Number(payload.amount || 1)),
-            customName: payload.customName || "",
-            customSound: payload.customSound || "",
+            itemType: first.itemType || "currency",
+            itemId: first.itemId || "gold",
+            itemName: first.itemName || first.itemId || "Quà Tặng",
+            amount: Math.max(1, Number(first.amount || 1)),
+            customName: first.customName || "",
+            customSound: first.customSound || "",
+            items: itemsList || undefined,
             createdAt: Date.now(),
             claimed: false
         };
+        // Strip undefined keys for Firebase RTDB
+        if (!mailObj.items) delete mailObj.items;
         await set(ref(rtdb, `mailboxes/${gid}/${mailId}`), mailObj);
         return { ok: true, mailId, mail: mailObj };
+    },
+
+    // Admin: Send a multi-item gift bundle (1 or many items) into a single Firebase Mailbox letter!
+    async adminGrantBundle(gardenId, items = [], customNote = "") {
+        if (!rtdb || !gardenId) throw new Error("Chưa kết nối Firebase hoặc thiếu Mã Vườn");
+        if (!Array.isArray(items) || items.length === 0) throw new Error("Giỏ quà đang trống!");
+        const gid = String(gardenId).trim().toUpperCase();
+        const hasPet = items.some(it => it.itemType === "pet");
+        const title = items.length > 1
+            ? `🎁 Combo Quà Tặng (${items.length} món) Từ Quản Trị Viên`
+            : (hasPet ? "🐾 Quà Thú Cưng LIMITED Từ Quản Trị Viên" : "🎁 Quà Tặng Từ Quản Trị Viên");
+        return this.sendMail(gid, {
+            sender: "Quản Trị Viên (Admin)",
+            title,
+            message: String(customNote || "").trim(),
+            items
+        });
     },
 
     async markMailClaimed(gid, mailId) {

@@ -49,7 +49,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 .auth-screen {
     position: fixed;
     inset: 0;
-    background: url('../assets/login_banner.jpg?v=202612261128') center/cover no-repeat;
+    background: url('../assets/login_banner.jpg?v=202612261153') center/cover no-repeat;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -326,7 +326,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     inset: 0;
     width: 100vw;
     height: 100vh;
-    background: url('../assets/sky_bg.png?v=202612261128') center/cover no-repeat;
+    background: url('../assets/sky_bg.png?v=202612261153') center/cover no-repeat;
     z-index: 0;
     overflow: hidden;
 }
@@ -2389,6 +2389,90 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     background: #fefce8;
     border: 1.5px solid #fde047;
 }
+.admin-cart-tray {
+    width: 100%;
+}
+.admin-cart-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+}
+.admin-cart-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    border-radius: 12px;
+    background: #fff;
+    border: 2px solid #c4b5fd;
+    box-shadow: 0 2px 6px rgba(109, 40, 217, 0.1);
+    font-size: 12px;
+    font-weight: 800;
+    color: #4c1d95;
+}
+.acc-qty-ctrl {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    background: #f5f3ff;
+    border-radius: 8px;
+    padding: 1px 3px;
+}
+.acc-qty-ctrl button {
+    width: 20px;
+    height: 20px;
+    border: none;
+    border-radius: 6px;
+    background: #ddd6fe;
+    color: #4c1d95;
+    font-weight: 900;
+    cursor: pointer;
+    line-height: 1;
+}
+.acc-qty-ctrl input {
+    width: 44px;
+    text-align: center;
+    border: 1px solid #c4b5fd;
+    border-radius: 5px;
+    font-size: 11.5px;
+    font-weight: 800;
+    padding: 1px 2px;
+}
+.acc-del {
+    width: 20px;
+    height: 20px;
+    border: none;
+    border-radius: 50%;
+    background: #fee2e2;
+    color: #dc2626;
+    font-weight: 900;
+    cursor: pointer;
+    line-height: 1;
+}
+.mail-bundle-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 4px;
+}
+.mail-bundle-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.9);
+    border: 1.5px solid #fcd34d;
+    font-size: 12px;
+    color: #166534;
+}
+.mail-chip-art img,
+.mail-chip-art svg,
+.mail-chip-art .pot-fx-wrap,
+.mail-chip-art .plant-stage-wrap {
+    width: 26px !important;
+    height: 26px !important;
+}
 
 /* ================= HUD MAILBOX BUTTON & 2.5D MAILBOX MODAL ================= */
 .res-mailbox {
@@ -3435,7 +3519,7 @@ body.battery-saver .bloom-fx-wrap {
 }
 .beanstalk-repeat-mid {
     width: 100%;
-    background-image: url('../assets/sprites/beanstalk_segment.png?v=202612261128');
+    background-image: url('../assets/sprites/beanstalk_segment.png?v=202612261153');
     background-repeat: repeat-y;
     background-size: 100% auto;
     background-position: top center;

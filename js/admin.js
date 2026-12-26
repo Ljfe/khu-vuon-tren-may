@@ -221,10 +221,10 @@ const AdminUI = {
                     <label><span>Màu chính</span><input type="color" name="color" value="#3b82f6" /></label>
                     <label><span>Màu phụ</span><input type="color" name="accent" value="#93c5fd" /></label>
                     <label><span>Cấp mở khóa</span><input type="number" name="unlock_level" value="1" min="1" /></label>
-                    <label><span>Giá hạt giống (<img src="assets/ui/icon_gold.png?v=202612261128" alt="Vàng" class="gold-icon" />)</span><input type="number" name="seed_price" value="50" min="1" /></label>
+                    <label><span>Giá hạt giống (<img src="assets/ui/icon_gold.png?v=202612261153" alt="Vàng" class="gold-icon" />)</span><input type="number" name="seed_price" value="50" min="1" /></label>
                     <label><span>Thời gian lớn (giây)</span><input type="number" name="grow_time" value="40" min="5" /></label>
                     <label><span>Sản lượng thu</span><input type="number" name="harvest_yield" value="2" min="1" /></label>
-                    <label><span>Giá bán 1 sản phẩm (<img src="assets/ui/icon_gold.png?v=202612261128" alt="Vàng" class="gold-icon" />)</span><input type="number" name="sell_price" value="75" min="1" /></label>
+                    <label><span>Giá bán 1 sản phẩm (<img src="assets/ui/icon_gold.png?v=202612261153" alt="Vàng" class="gold-icon" />)</span><input type="number" name="sell_price" value="75" min="1" /></label>
                     <label><span>EXP thưởng</span><input type="number" name="exp_reward" value="25" min="1" /></label>
                     <label><span>Mô tả</span><input name="description" placeholder="Loài hoa quý hiếm..." /></label>
                 </div>
@@ -243,10 +243,10 @@ const AdminUI = {
                             <td><code>${p.code}</code></td>
                             <td><strong>${p.name}</strong></td>
                             <td>${p.unlock_level}</td>
-                            <td><img src="assets/ui/icon_gold.png?v=202612261128" alt="Vàng" class="gold-icon" />${p.seed_price}</td>
+                            <td><img src="assets/ui/icon_gold.png?v=202612261153" alt="Vàng" class="gold-icon" />${p.seed_price}</td>
                             <td>${p.grow_time}s</td>
                             <td>x${p.harvest_yield}</td>
-                            <td><img src="assets/ui/icon_gold.png?v=202612261128" alt="Vàng" class="gold-icon" />${p.sell_price}</td>
+                            <td><img src="assets/ui/icon_gold.png?v=202612261153" alt="Vàng" class="gold-icon" />${p.sell_price}</td>
                             <td>+${p.exp_reward}</td>
                             <td>
                                 <button class="btn-glossy btn-blue btn-xs" onclick='AdminUI.fillPlant(${JSON.stringify(p).replace(/'/g, "&#39;")})'>Sửa</button>
@@ -304,7 +304,7 @@ const AdminUI = {
                     <label><span>Màu chính</span><input type="color" name="color" value="#f97316" /></label>
                     <label><span>Màu viền</span><input type="color" name="accent" value="#fde047" /></label>
                     <label><span>Cấp mở khóa</span><input type="number" name="unlock_level" value="1" min="1" /></label>
-                    <label><span>Giá Vàng (<img src="assets/ui/icon_gold.png?v=202612261128" alt="Vàng" class="gold-icon" />)</span><input type="number" name="price_gold" value="500" min="0" /></label>
+                    <label><span>Giá Vàng (<img src="assets/ui/icon_gold.png?v=202612261153" alt="Vàng" class="gold-icon" />)</span><input type="number" name="price_gold" value="500" min="0" /></label>
                     <label><span>Giá Kim Cương (💎)</span><input type="number" name="price_diamonds" value="0" min="0" /></label>
                     <label><span>+Tốc độ lớn (%)</span><input type="number" name="speed_bonus" value="15" min="0" /></label>
                     <label><span>+EXP (%)</span><input type="number" name="exp_bonus" value="15" min="0" /></label>
@@ -316,7 +316,7 @@ const AdminUI = {
             </form>
         </div>
         <div class="admin-section">
-            <h3><img src="assets/sprites/pot_royal_gold.png?v=202612261128" alt="" class="ui-inline-icon" /> Danh Sách Chậu Cây (${this.data.pots.length})</h3>
+            <h3><img src="assets/sprites/pot_royal_gold.png?v=202612261153" alt="" class="ui-inline-icon" /> Danh Sách Chậu Cây (${this.data.pots.length})</h3>
             <div class="admin-table-wrap">
                 <table class="admin-table">
                     <thead><tr><th>Hình</th><th>Mã</th><th>Tên</th><th>Hạng</th><th>Cấp</th><th>Giá</th><th>Buff</th><th>Thao Tác</th></tr></thead>
@@ -328,8 +328,8 @@ const AdminUI = {
                             <td><strong>${p.name}</strong></td>
                             <td>${p.tier}</td>
                             <td>${p.unlock_level}</td>
-                            <td>${p.price_diamonds > 0 ? `💎${p.price_diamonds}` : `<img src="assets/ui/icon_gold.png?v=202612261128" alt="Vàng" class="gold-icon" />${p.price_gold}`}</td>
-                            <td>⚡+${p.speed_bonus}% ⭐+${p.exp_bonus}% <img src="assets/ui/icon_gold.png?v=202612261128" alt="Vàng" class="gold-icon" />+${p.gold_bonus}%</td>
+                            <td>${p.price_diamonds > 0 ? `💎${p.price_diamonds}` : `<img src="assets/ui/icon_gold.png?v=202612261153" alt="Vàng" class="gold-icon" />${p.price_gold}`}</td>
+                            <td>⚡+${p.speed_bonus}% ⭐+${p.exp_bonus}% <img src="assets/ui/icon_gold.png?v=202612261153" alt="Vàng" class="gold-icon" />+${p.gold_bonus}%</td>
                             <td>
                                 <button class="btn-glossy btn-blue btn-xs" onclick='AdminUI.fillPot(${JSON.stringify(p).replace(/'/g, "&#39;")})'>Sửa</button>
                                 <button class="btn-glossy btn-red btn-xs" onclick="AdminUI.deleteItem('pots','${p.code}')">Xóa</button>
@@ -373,7 +373,7 @@ const AdminUI = {
                     <label><span>Màu chính</span><input type="color" name="color" value="#ec4899" /></label>
                     <label><span>Màu phụ</span><input type="color" name="accent" value="#fbcfe8" /></label>
                     <label><span>Cấp mở khóa</span><input type="number" name="unlock_level" value="3" min="1" /></label>
-                    <label><span>Chi phí xây (<img src="assets/ui/icon_gold.png?v=202612261128" alt="Vàng" class="gold-icon" />)</span><input type="number" name="build_cost" value="800" min="0" /></label>
+                    <label><span>Chi phí xây (<img src="assets/ui/icon_gold.png?v=202612261153" alt="Vàng" class="gold-icon" />)</span><input type="number" name="build_cost" value="800" min="0" /></label>
                     <label><span>Mô tả</span><input name="description" placeholder="Chế tạo kẹo ngọt..." /></label>
                 </div>
                 <button type="submit" class="btn-glossy btn-green btn-sm">💾 Lưu Máy</button>
@@ -394,7 +394,7 @@ const AdminUI = {
                     <label><span>Màu hiển thị</span><input type="color" name="color" value="#f43f5e" /></label>
                     <label><span>Nguyên liệu (JSON: {"rose":2})</span><input name="ingredients" required value='{"rose":2,"cotton":1}' /></label>
                     <label><span>Thời gian (giây)</span><input type="number" name="craft_time" value="45" min="5" /></label>
-                    <label><span>Giá bán (<img src="assets/ui/icon_gold.png?v=202612261128" alt="Vàng" class="gold-icon" />)</span><input type="number" name="sell_price" value="220" min="1" /></label>
+                    <label><span>Giá bán (<img src="assets/ui/icon_gold.png?v=202612261153" alt="Vàng" class="gold-icon" />)</span><input type="number" name="sell_price" value="220" min="1" /></label>
                     <label><span>EXP thưởng</span><input type="number" name="exp_reward" value="50" min="1" /></label>
                 </div>
                 <button type="submit" class="btn-glossy btn-amber btn-sm">💾 Lưu Công Thức</button>
@@ -414,7 +414,7 @@ const AdminUI = {
                             <td><strong>${r.name}</strong></td>
                             <td><code>${JSON.stringify(r.ingredients)}</code></td>
                             <td>${r.craft_time}s</td>
-                            <td><img src="assets/ui/icon_gold.png?v=202612261128" alt="Vàng" class="gold-icon" />${r.sell_price}</td>
+                            <td><img src="assets/ui/icon_gold.png?v=202612261153" alt="Vàng" class="gold-icon" />${r.sell_price}</td>
                             <td>+${r.exp_reward}</td>
                             <td><button class="btn-glossy btn-red btn-xs" onclick="AdminUI.deleteItem('recipes','${r.code}')">Xóa</button></td>
                         </tr>`).join('')}
@@ -524,17 +524,20 @@ const AdminUI = {
                     </label>
                     <label><span>Loại vật phẩm</span>
                         <select name="item_type" id="admin-grant-type" onchange="AdminUI.onGrantTypeChange(this.value)">
-                            <option value="pot" ${(this.grantType || 'pot') === 'pot' ? 'selected' : ''}>Chậu Cây (${(this.data.pots || []).length})</option>
+                            <option value="pot" ${(this.grantType || 'pot') === 'pot' ? 'selected' : ''}>🏺 Chậu Cây (${(this.data.pots || []).length})</option>
                             <option value="pet" ${this.grantType === 'pet' ? 'selected' : ''}>🐾 Thú Cưng 12 Con Giáp — LIMITED (12)</option>
                             <option value="decor" ${this.grantType === 'decor' ? 'selected' : ''}>🎀 Trang Trí Tầng Mây (4)</option>
-                            <option value="crop" ${this.grantType === 'crop' ? 'selected' : ''}>Hạt Giống / Hoa & Nông Sản (${(this.data.plants || []).length})</option>
-                            <option value="product" ${this.grantType === 'product' ? 'selected' : ''}>Thành Phẩm Chế Biến (${(this.data.recipes || []).length})</option>
-                            <option value="special" ${this.grantType === 'special' ? 'selected' : ''}>Nguyên Liệu Nâng Cấp & Hỗ Trợ (3)</option>
-                            <option value="currency" ${this.grantType === 'currency' ? 'selected' : ''}>Vàng / Kim Cương (2)</option>
+                            <option value="crop" ${this.grantType === 'crop' ? 'selected' : ''}>🌸 Hạt Giống / Hoa & Nông Sản (${(this.data.plants || []).length})</option>
+                            <option value="product" ${this.grantType === 'product' ? 'selected' : ''}>🍰 Thành Phẩm Chế Biến (${(this.data.recipes || []).length})</option>
+                            <option value="special" ${this.grantType === 'special' ? 'selected' : ''}>✨ Nguyên Liệu Nâng Cấp & Hỗ Trợ (3)</option>
+                            <option value="currency" ${this.grantType === 'currency' ? 'selected' : ''}>💰 Vàng / Kim Cương (2)</option>
                         </select>
                     </label>
-                    <label><span>Số lượng tặng</span>
-                        <input type="number" name="quantity" id="admin-grant-qty" value="${this.grantType === 'currency' ? 1000 : 1}" min="1" />
+                    <label><span>Số lượng mặc định / hàng loạt</span>
+                        <div style="display:flex;gap:6px;align-items:center;">
+                            <input type="number" name="quantity" id="admin-grant-qty" value="${this.grantType === 'currency' ? 1000 : 1}" min="1" style="flex:1;min-width:64px;" />
+                            <button type="button" class="btn-glossy btn-cloud btn-xs" style="white-space:nowrap;flex-shrink:0;" onclick="AdminUI.applyBulkQtyToCart()" title="Áp dụng số lượng này cho tất cả món đang chọn">Áp dụng</button>
+                        </div>
                     </label>
                     <label style="grid-column:1/-1;"><span>💌 Lời nhắn gửi kèm vào Hộp Thư (tùy chọn)</span>
                         <input type="text" name="custom_note" id="admin-grant-note" maxlength="120" placeholder="vd: Chúc bạn chơi Khu Vườn Trên Mây vui vẻ! 🎁" />
@@ -543,7 +546,7 @@ const AdminUI = {
                 <input type="hidden" name="item_code" id="admin-grant-code" value="${esc(this.grantCode || 'dragon_legend')}" />
                 <div class="admin-picker-wrap">
                     <div class="admin-picker-bar">
-                        <strong style="font-size:12.5px;color:#475569;">🖱️ Bấm chọn vật phẩm cần tặng:</strong>
+                        <strong style="font-size:12.5px;color:#475569;">🖱️ Tick chọn nhiều vật phẩm cần tặng (chuyển danh mục không mất món đã tick):</strong>
                         <input type="text" class="admin-picker-search" placeholder="🔍 Tìm nhanh theo tên hoặc mã..." value="${esc(this.grantSearch || '')}" oninput="AdminUI.onGrantSearch(this.value)" />
                     </div>
                     <div id="admin-picker-grid" class="admin-picker-grid">
@@ -553,11 +556,14 @@ const AdminUI = {
                         ${this.renderPetCustomInputs()}
                     </div>
                 </div>
-                <div class="admin-grant-footer">
-                    <div id="admin-selected-preview" class="admin-selected-preview">
+                <div class="admin-grant-footer" style="flex-direction:column;align-items:stretch;">
+                    <div id="admin-selected-preview" class="admin-cart-tray">
                         ${this.renderSelectedGiftPreview()}
                     </div>
-                    <button type="submit" class="btn-glossy btn-purple btn-sm">🎁 Gửi Quà Ngay</button>
+                    <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:6px;">
+                        <button type="button" class="btn-glossy btn-cloud btn-sm" onclick="AdminUI.clearGiftCart()">🗑️ Xóa hết chọn</button>
+                        <button type="submit" id="btn-admin-send-gift" class="btn-glossy btn-purple btn-sm">🎁 Gửi Quà Ngay (${(this.giftCart || []).length} món)</button>
+                    </div>
                 </div>
             </form>
         </div>
@@ -755,51 +761,123 @@ const AdminUI = {
             }));
         }
         return [
-            { code: 'gold', name: 'Vàng', art: '<img src="assets/ui/icon_gold.png?v=202612261128" alt="Vàng" style="width:36px;height:36px;object-fit:contain;" />', miniArt: '<img src="assets/ui/icon_gold.png?v=202612261128" alt="Vàng" class="gold-icon" />' },
+            { code: 'gold', name: 'Vàng', art: '<img src="assets/ui/icon_gold.png?v=202612261153" alt="Vàng" style="width:36px;height:36px;object-fit:contain;" />', miniArt: '<img src="assets/ui/icon_gold.png?v=202612261153" alt="Vàng" class="gold-icon" />' },
             { code: 'diamonds', name: 'Kim Cương', art: '<span style="font-size:30px;">💎</span>', miniArt: '<span style="font-size:18px;">💎</span>' },
         ];
     },
 
     renderGrantPickerCards() {
-        const items = this.getGrantCatalog(this.grantType || 'pot');
+        const curType = this.grantType || 'pot';
+        const items = this.getGrantCatalog(curType);
         const q = (this.grantSearch || '').trim().toLowerCase();
         const filtered = q ? items.filter(it => it.name.toLowerCase().includes(q) || it.code.toLowerCase().includes(q)) : items;
-        if (!this.grantCode || !items.some(it => it.code === this.grantCode)) {
-            this.grantCode = items[0]?.code || '';
-        }
+        if (!this.giftCart) this.giftCart = [];
         if (filtered.length === 0) {
             return `<div style="grid-column:1/-1;text-align:center;padding:16px;color:#64748b;font-weight:700;">Không tìm thấy vật phẩm phù hợp.</div>`;
         }
-        return filtered.map(it => `
-            <div class="admin-pick-card ${this.grantCode === it.code ? 'selected' : ''}" onclick="AdminUI.selectGrantItem('${it.code}')">
+        return filtered.map(it => {
+            const key = `${curType}:${it.code}`;
+            const inCart = this.giftCart.some(c => c.key === key);
+            return `
+            <div class="admin-pick-card ${inCart ? 'selected' : ''}" onclick="AdminUI.selectGrantItem('${it.code}')">
                 <div class="admin-pick-art">${it.art}</div>
                 <div class="admin-pick-name">${it.name}</div>
                 <div class="admin-pick-code">${it.code}</div>
-            </div>
-        `).join('');
+            </div>`;
+        }).join('');
     },
 
     renderSelectedGiftPreview() {
-        const items = this.getGrantCatalog(this.grantType || 'pot');
-        const cur = items.find(it => it.code === this.grantCode) || items[0];
-        if (!cur) return `<span>Chưa chọn vật phẩm</span>`;
-        return `<span>Đã chọn:</span> ${cur.miniArt} <strong>${cur.name}</strong> <code style="font-size:11px;color:#64748b;">(${cur.code})</code>`;
+        const cart = this.giftCart || [];
+        if (cart.length === 0) {
+            return `<span style="font-size:13px;font-weight:700;color:#64748b;">🛒 Giỏ quà đang trống — Hãy bấm tick chọn một hoặc nhiều vật phẩm ở lưới phía trên!</span>`;
+        }
+        return `<div class="admin-cart-chips">` + cart.map((c, idx) => `
+            <div class="admin-cart-chip">
+                <span class="acc-art">${c.miniArt}</span>
+                <span class="acc-name">${c.itemType === 'pet' && c.customName ? c.customName : c.itemName}</span>
+                ${c.itemType !== 'pet' && c.itemType !== 'decor' ? `
+                <div class="acc-qty-ctrl">
+                    <button type="button" onclick="AdminUI.stepCartQty(${idx}, -1)">−</button>
+                    <input type="number" min="1" value="${c.amount}" onchange="AdminUI.setCartQty(${idx}, this.value)" />
+                    <button type="button" onclick="AdminUI.stepCartQty(${idx}, 1)">+</button>
+                </div>` : ''}
+                <button type="button" class="acc-del" onclick="AdminUI.removeCartItem(${idx})" title="Bỏ chọn">×</button>
+            </div>`).join('') + `</div>`;
+    },
+
+    _refreshGiftCartUI() {
+        const grid = document.getElementById('admin-picker-grid');
+        if (grid) grid.innerHTML = this.renderGrantPickerCards();
+        const prev = document.getElementById('admin-selected-preview');
+        if (prev) prev.innerHTML = this.renderSelectedGiftPreview();
+        const sendBtn = document.getElementById('btn-admin-send-gift');
+        if (sendBtn) sendBtn.textContent = `🎁 Gửi Quà Ngay (${(this.giftCart || []).length} món)`;
+    },
+
+    stepCartQty(idx, delta) {
+        if (!this.giftCart || !this.giftCart[idx]) return;
+        const step = this.giftCart[idx].itemType === 'currency' ? (delta * 100) : delta;
+        this.giftCart[idx].amount = Math.max(1, (this.giftCart[idx].amount || 1) + step);
+        this._refreshGiftCartUI();
+    },
+
+    setCartQty(idx, val) {
+        if (!this.giftCart || !this.giftCart[idx]) return;
+        this.giftCart[idx].amount = Math.max(1, parseInt(val || '1', 10) || 1);
+        this._refreshGiftCartUI();
+    },
+
+    removeCartItem(idx) {
+        if (!this.giftCart) return;
+        this.giftCart.splice(idx, 1);
+        SoundFX.playClick();
+        this._refreshGiftCartUI();
+    },
+
+    clearGiftCart() {
+        this.giftCart = [];
+        SoundFX.playClick();
+        this._refreshGiftCartUI();
+    },
+
+    applyBulkQtyToCart() {
+        const qty = Math.max(1, parseInt(document.getElementById('admin-grant-qty')?.value || '1', 10) || 1);
+        (this.giftCart || []).forEach(c => {
+            if (c.itemType !== 'pet' && c.itemType !== 'decor') c.amount = qty;
+        });
+        SoundFX.playClick();
+        this._refreshGiftCartUI();
+        Game.toast(`✅ Đã đặt số lượng x${qty.toLocaleString('vi-VN')} cho toàn bộ giỏ quà!`, 'info');
+    },
+
+    onPetCustomInputChange() {
+        if (!this.giftCart || !this.grantCode) return;
+        const entry = this.giftCart.find(c => c.key === `pet:${this.grantCode}`);
+        if (!entry) return;
+        const nm = (document.getElementById('admin-pet-custom-name')?.value || '').trim();
+        const sd = (document.getElementById('admin-pet-custom-sound')?.value || '').trim();
+        if (nm) entry.customName = nm;
+        if (sd) entry.customSound = sd;
+        const prev = document.getElementById('admin-selected-preview');
+        if (prev) prev.innerHTML = this.renderSelectedGiftPreview();
     },
 
     renderPetCustomInputs() {
         if (this.grantType !== 'pet') return '';
         const base = (window.DECOR_CATALOG || []).find(d => d.code === this.grantCode && d.isPet)
             || (window.DECOR_CATALOG || []).find(d => d.isPet);
-        const defName = base ? base.name : 'Hổ';
-        const defSound = base ? base.soundText : 'gừ gừ';
+        const existing = (this.giftCart || []).find(c => c.key === `pet:${base?.code}`);
+        const defName = existing?.customName || (base ? base.name : 'Hổ');
+        const defSound = existing?.customSound || (base ? base.soundText : 'gừ gừ');
         const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
         return `
             <div class="admin-form-grid" style="margin-top:8px;">
-                <label><span>🏷️ Tên thú cưng tùy chỉnh (mặc định: ${esc(defName)})</span>
-                    <input type="text" id="admin-pet-custom-name" name="pet_custom_name" maxlength="28" value="${esc(defName)}" placeholder="vd: Hổ Báo Cáo, Mèo Béo..." />
+                <label><span>🏷️ Tên thú cưng tùy chỉnh (${esc(base?.name || '')})</span>
+                    <input type="text" id="admin-pet-custom-name" name="pet_custom_name" maxlength="28" value="${esc(defName)}" oninput="AdminUI.onPetCustomInputChange()" placeholder="vd: Hổ Báo Cáo, Mèo Béo..." />
                 </label>
-                <label><span>💬 Tiếng kêu tùy chỉnh (mặc định: "${esc(defSound)}")</span>
-                    <input type="text" id="admin-pet-custom-sound" name="pet_custom_sound" maxlength="48" value="${esc(defSound)}" placeholder="vd: Trộm vào ta cắn!..." />
+                <label><span>💬 Tiếng kêu tùy chỉnh</span>
+                    <input type="text" id="admin-pet-custom-sound" name="pet_custom_sound" maxlength="48" value="${esc(defSound)}" oninput="AdminUI.onPetCustomInputChange()" placeholder="vd: Trộm vào ta cắn!..." />
                 </label>
             </div>`;
     },
@@ -862,15 +940,36 @@ const AdminUI = {
     },
 
     selectGrantItem(code) {
+        const curType = this.grantType || 'pot';
         this.grantCode = code;
         const codeEl = document.getElementById('admin-grant-code');
         if (codeEl) codeEl.value = code;
-        const grid = document.getElementById('admin-picker-grid');
-        if (grid) grid.innerHTML = this.renderGrantPickerCards();
-        const prev = document.getElementById('admin-selected-preview');
-        if (prev) prev.innerHTML = this.renderSelectedGiftPreview();
+        if (!this.giftCart) this.giftCart = [];
+        const key = `${curType}:${code}`;
+        const existIdx = this.giftCart.findIndex(c => c.key === key);
+        if (existIdx >= 0) {
+            this.giftCart.splice(existIdx, 1);
+        } else {
+            const itemObj = this.getGrantCatalog(curType).find(x => x.code === code);
+            if (itemObj) {
+                const defaultQty = curType === 'currency'
+                    ? Math.max(1, parseInt(document.getElementById('admin-grant-qty')?.value || '1000', 10) || 1000)
+                    : (curType === 'pet' || curType === 'decor' ? 1 : Math.max(1, parseInt(document.getElementById('admin-grant-qty')?.value || '1', 10) || 1));
+                this.giftCart.push({
+                    key,
+                    itemType: curType,
+                    itemId: code,
+                    itemName: itemObj.name,
+                    amount: defaultQty,
+                    miniArt: itemObj.miniArt,
+                    customName: curType === 'pet' ? itemObj.name : '',
+                    customSound: curType === 'pet' ? (itemObj.soundText || 'gâu gâu') : ''
+                });
+            }
+        }
+        this._refreshGiftCartUI();
         const customBox = document.getElementById('admin-pet-custom-box');
-        if (customBox && this.grantType === 'pet') {
+        if (customBox && curType === 'pet') {
             customBox.innerHTML = this.renderPetCustomInputs();
         }
         SoundFX.playClick();
@@ -905,40 +1004,38 @@ const AdminUI = {
     async grantItem(e) {
         e.preventDefault();
         const body = Object.fromEntries(new FormData(e.target).entries());
-        body.item_code = this.grantCode || body.item_code;
         const all = this.unifiedUsers || this._buildUnifiedUsers();
         const target = all.find(u => u.rowKey === body.recipient_key);
         if (!target) {
             Game.toast('Vui lòng chọn 1 người chơi nhận quà!', 'error');
             return;
         }
-        if (!body.item_code) {
-            Game.toast('Vui lòng chọn 1 vật phẩm từ danh sách bên trên!', 'error');
+        const cart = this.giftCart || [];
+        if (cart.length === 0) {
+            Game.toast('Giỏ quà đang trống! Hãy tick chọn ít nhất 1 vật phẩm ở lưới phía trên!', 'error');
             return;
         }
-        const qty = Math.max(1, Number(body.quantity || 1));
-        const cur = this.getGrantCatalog(body.item_type).find(x => x.code === body.item_code);
-        const petMeta = body.item_type === 'pet'
-            ? {
-                customName: (document.getElementById('admin-pet-custom-name')?.value || '').trim() || (cur?.name || body.item_code),
-                customSound: (document.getElementById('admin-pet-custom-sound')?.value || '').trim() || (cur?.soundText || 'gâu gâu')
-            }
-            : null;
-        const itemLabel = petMeta ? `${petMeta.customName} ("${petMeta.customSound}")` : (cur ? cur.name : body.item_code);
-
         try {
-            // Send cleanly to player's Firebase Mailbox (mailboxes/{gardenId}/{mailId}) — ZERO auto-save conflict!
             const customNote = (document.getElementById('admin-grant-note')?.value || '').trim();
             if (target.gardenId && window.CloudSync && CloudSync.ready) {
-                await CloudSync.adminGrantGift(target.gardenId, body.item_type, body.item_code, qty, itemLabel, petMeta, customNote);
+                const payloadItems = cart.map(c => ({
+                    itemType: c.itemType,
+                    itemId: c.itemId,
+                    itemName: c.itemName,
+                    amount: c.amount || 1,
+                    customName: c.customName || '',
+                    customSound: c.customSound || ''
+                }));
+                await CloudSync.adminGrantBundle(target.gardenId, payloadItems, customNote);
             } else {
                 throw new Error('Người chơi này chưa có Mã Vườn Firebase để nhận thư!');
             }
             SoundFX.playLevelUp();
-            const idTag = `#${target.gardenId}`;
-            Game.toast(`📬 Đã gửi thư quà tặng ${body.item_type === 'pet' ? itemLabel : `x${qty.toLocaleString()} ${itemLabel}`} vào Hộp Thư của ${target.display_name} (${idTag})!`);
+            Game.toast(`📬 Đã gửi thư combo ${cart.length} món quà vào Hộp Thư của ${target.display_name} (#${target.gardenId})!`);
+            this.giftCart = [];
             const noteEl = document.getElementById('admin-grant-note');
             if (noteEl) noteEl.value = '';
+            this._refreshGiftCartUI();
             await this.reload();
         } catch (err) {
             SoundFX.playError();
