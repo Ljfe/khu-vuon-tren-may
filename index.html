@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@700;800;900&family=Quicksand:wght@700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="css/style.css?v=202612261201" />
+    <link rel="stylesheet" href="css/style.css?v=202612261320" />
 </head>
 <body>
     <!-- ================= AUTH SCREEN ================= -->
@@ -113,10 +113,10 @@
                 <path d="M123,130 L123,108 A7,7 0 0,1 137,108 L137,130 Z" fill="#60a5fa" opacity="0.38"/>
                 <circle cx="130" cy="70" r="4" fill="#fef08a" opacity="0.7"/>
             </svg>
-            <img src="assets/sprites/bg_cloud_1.png?v=202612261201" alt="" class="parallax-cloud pc1" aria-hidden="true" draggable="false" />
-            <img src="assets/sprites/bg_cloud_2.png?v=202612261201" alt="" class="parallax-cloud pc2" aria-hidden="true" draggable="false" />
-            <img src="assets/sprites/bg_cloud_1.png?v=202612261201" alt="" class="parallax-cloud pc3" aria-hidden="true" draggable="false" />
-            <img src="assets/sprites/bg_cloud_2.png?v=202612261201" alt="" class="parallax-cloud pc4" aria-hidden="true" draggable="false" />
+            <img src="assets/sprites/bg_cloud_1.png?v=202612261320" alt="" class="parallax-cloud pc1" aria-hidden="true" draggable="false" />
+            <img src="assets/sprites/bg_cloud_2.png?v=202612261320" alt="" class="parallax-cloud pc2" aria-hidden="true" draggable="false" />
+            <img src="assets/sprites/bg_cloud_1.png?v=202612261320" alt="" class="parallax-cloud pc3" aria-hidden="true" draggable="false" />
+            <img src="assets/sprites/bg_cloud_2.png?v=202612261320" alt="" class="parallax-cloud pc4" aria-hidden="true" draggable="false" />
             <div class="ambient-sparkles" aria-hidden="true">
                 <span class="sp s1">✦</span><span class="sp s2">✦</span><span class="sp s3">✧</span>
                 <span class="sp s4">✦</span><span class="sp s5">✧</span><span class="sp s6">✦</span>
@@ -128,7 +128,7 @@
             <div class="hud-left">
                 <div class="avatar-cluster">
                     <div class="avatar-ring">
-                        <img src="assets/avatar_jack.jpg?v=202612261201" alt="Jack" class="avatar-img" onerror="this.style.display='none'" />
+                        <img src="assets/avatar_jack.jpg?v=202612261320" alt="Jack" class="avatar-img" onerror="this.style.display='none'" />
                         <div class="level-star" id="hud-level">1</div>
                     </div>
                     <div class="player-wood-plate">
@@ -147,7 +147,7 @@
             <div class="hud-right-group">
                 <div class="hud-currencies">
                     <div class="res-capsule res-gold" id="hud-gold-pill" title="Vàng">
-                        <img src="assets/ui/icon_gold.png?v=202612261201" alt="Vàng" class="res-icon-img" />
+                        <img src="assets/ui/icon_gold.png?v=202612261320" alt="Vàng" class="res-icon-img" />
                         <span class="res-val" id="hud-gold">0</span>
                     </div>
                     <div class="res-capsule res-diamond" id="hud-diamond-pill" title="Kim Cương">
@@ -155,7 +155,7 @@
                         <span class="res-val" id="hud-diamonds">0</span>
                     </div>
                     <div class="res-capsule res-rep" id="hud-exp-pill" title="Danh Tiếng">
-                        <img src="assets/ui/icon_exp.png?v=202612261201" alt="Sao" class="res-icon-img" />
+                        <img src="assets/ui/icon_exp.png?v=202612261320" alt="Sao" class="res-icon-img" />
                         <span class="res-val" id="hud-rep">0</span>
                     </div>
                     <div class="res-capsule res-barn" onclick="Game.openModal('warehouse')" title="Mở Kho Chứa">
@@ -163,7 +163,7 @@
                         <span class="res-val" id="hud-barn">0/60</span>
                     </div>
                     <button id="btn-hud-mailbox" class="res-capsule res-mailbox" onclick="Game.openModal('mailbox')" title="Mở Hộp Thư Quà Tặng">
-                        <img src="assets/ui/icon_mailbox.png?v=202612261201" alt="Hộp Thư" class="res-icon-img mailbox-hud-img" />
+                        <img src="assets/ui/icon_mailbox.png?v=202612261320" alt="Hộp Thư" class="res-icon-img mailbox-hud-img" />
                         <span class="res-val mailbox-hud-lbl">Thư</span>
                         <span id="badge-mailbox" class="notif-dot mailbox-badge hidden">0</span>
                     </button>
@@ -190,10 +190,10 @@
         <div id="visit-banner" class="visit-banner hidden">
             <span>🏡 Đang thăm vườn của <strong id="visit-owner-name"></strong> (Cấp <span id="visit-owner-level"></span>) • <span id="visit-help-quota">Giúp: 0/5</span> • <span id="visit-steal-quota">Trộm: 0/3</span></span>
             <div class="visit-actions">
-                <button id="btn-help-friend" class="btn-glossy btn-blue btn-sm" onclick="Game.helpWaterVisitedFriend()">💧 Tưới Hộ (+20<img src="assets/ui/icon_gold.png?v=202612261201" alt="Vàng" class="gold-icon" />)</button>
-                <button id="btn-bug-friend" class="btn-glossy btn-purple btn-sm" onclick="Game.helpBugVisitedFriend()">🥅 Bắt Sâu Hộ (+30<img src="assets/ui/icon_gold.png?v=202612261201" alt="Vàng" class="gold-icon" />)</button>
+                <button id="btn-help-friend" class="btn-glossy btn-blue btn-sm" onclick="Game.helpWaterVisitedFriend()">💧 Tưới Hộ (+20<img src="assets/ui/icon_gold.png?v=202612261320" alt="Vàng" class="gold-icon" />)</button>
+                <button id="btn-bug-friend" class="btn-glossy btn-purple btn-sm" onclick="Game.helpBugVisitedFriend()">🥅 Bắt Sâu Hộ (+30<img src="assets/ui/icon_gold.png?v=202612261320" alt="Vàng" class="gold-icon" />)</button>
                 <button id="btn-steal-friend" class="btn-glossy btn-red btn-sm" onclick="Game.stealVisitedFriend()">🖐️ Hái Trộm (+1 Hoa)</button>
-                <button id="btn-blindbag-friend" class="btn-glossy btn-gold btn-sm" onclick="Game.openBlindBagSendModal()"><img src="assets/ui/blind_bag.png?v=202612261201" alt="Túi Mù" class="ui-inline-icon" />Tặng Túi Mù (<span id="visit-blindbag-quota">1/1</span>)</button>
+                <button id="btn-blindbag-friend" class="btn-glossy btn-gold btn-sm" onclick="Game.openBlindBagSendModal()"><img src="assets/ui/blind_bag.png?v=202612261320" alt="Túi Mù" class="ui-inline-icon" />Tặng Túi Mù (<span id="visit-blindbag-quota">1/1</span>)</button>
                 <button class="btn-glossy btn-wood btn-sm" onclick="Game.leaveFriendGarden()">☁️ Về Vườn Của Tôi</button>
             </div>
         </div>
@@ -260,7 +260,7 @@
 
         <!-- Floating Mystery Blind Bag Inbox Button (Shakes & glows when owner has unopened bags!) -->
         <button id="blindbag-inbox-btn" class="blindbag-inbox-btn hidden" onclick="Game.openBlindBagUnboxModal()" title="Bạn có Túi Mù bí ẩn chưa khui! Bấm để khui ngay!">
-            <img src="assets/ui/blind_bag.png?v=202612261201" alt="Túi Mù" class="bb-float-img" draggable="false" />
+            <img src="assets/ui/blind_bag.png?v=202612261320" alt="Túi Mù" class="bb-float-img" draggable="false" />
             <span class="bb-float-lbl">Khui Túi Mù!</span>
             <span id="blindbag-inbox-count" class="notif-dot">1</span>
         </button>
@@ -283,25 +283,25 @@
             <div class="bottom-dock">
                 <div class="dock-tools">
                     <button class="dock-medallion dock-shop" onclick="Game.openModal('shop','pots')" title="Mở Cửa Hàng">
-                        <img src="assets/ui/tool_shop.png?v=202612261201" alt="Cửa Hàng" class="dm-img" />
+                        <img src="assets/ui/tool_shop.png?v=202612261320" alt="Cửa Hàng" class="dm-img" />
                         <span class="dm-lbl">Cửa Hàng</span>
                     </button>
                     <button class="dock-medallion dock-water" onclick="Game.waterAll()" title="Tưới nước tất cả cây đang lớn">
-                        <img src="assets/ui/tool_water.png?v=202612261201" alt="Tưới Hết" class="dm-img" />
+                        <img src="assets/ui/tool_water.png?v=202612261320" alt="Tưới Hết" class="dm-img" />
                         <span class="dm-lbl">Tưới Hết</span>
                     </button>
                     <button class="dock-medallion dock-harvest" onclick="Game.harvestAll()" title="Thu hoạch tất cả cây chín">
-                        <img src="assets/ui/tool_harvest.png?v=202612261201" alt="Thu Hết" class="dm-img" />
+                        <img src="assets/ui/tool_harvest.png?v=202612261320" alt="Thu Hết" class="dm-img" />
                         <span class="dm-lbl">Thu Hết</span>
                         <span id="badge-harvest" class="dock-badge hidden">0</span>
                     </button>
                     <button class="dock-medallion dock-bugnet" onclick="Game.catchAllBugs()" title="Vợt bắt tất cả sâu bọ trên vườn">
-                        <img src="assets/ui/tool_bugnet.png?v=202612261201" alt="Bắt Sâu" class="dm-img" />
+                        <img src="assets/ui/tool_bugnet.png?v=202612261320" alt="Bắt Sâu" class="dm-img" />
                         <span class="dm-lbl">Bắt Sâu</span>
                         <span id="badge-bugs" class="dock-badge hidden">0</span>
                     </button>
                     <button class="dock-medallion dock-decor" onclick="Game.openModal('shop','decor')" title="Trang trí Tầng Mây">
-                        <img src="assets/ui/tool_decor.png?v=202612261201" alt="Trang Trí" class="dm-img" />
+                        <img src="assets/ui/tool_decor.png?v=202612261320" alt="Trang Trí" class="dm-img" />
                         <span class="dm-lbl">Trang Trí</span>
                     </button>
                 </div>
@@ -358,7 +358,7 @@
             <div class="admin-tabs">
                 <button class="admin-tab active" data-atab="config" onclick="AdminUI.switchTab('config')">⚙️ Thông Số Toàn Cục</button>
                 <button class="admin-tab" data-atab="plants" onclick="AdminUI.switchTab('plants')">🌸 Cây Trồng</button>
-                <button class="admin-tab" data-atab="pots" onclick="AdminUI.switchTab('pots')"><img src="assets/sprites/pot_royal_gold.png?v=202612261201" alt="" class="ui-inline-icon" /> Chậu Cây</button>
+                <button class="admin-tab" data-atab="pots" onclick="AdminUI.switchTab('pots')"><img src="assets/sprites/pot_royal_gold.png?v=202612261320" alt="" class="ui-inline-icon" /> Chậu Cây</button>
                 <button class="admin-tab" data-atab="machines" onclick="AdminUI.switchTab('machines')">🏭 Máy & Công Thức</button>
                 <button class="admin-tab" data-atab="users" onclick="AdminUI.switchTab('users')">👥 Tài Khoản Người Chơi</button>
             </div>
@@ -381,16 +381,16 @@
     <!-- ================= TOAST & FLOATING REWARD LAYER ================= -->
     <div id="toast-container" class="toast-container"></div>
     <div id="fx-layer" class="fx-layer" aria-hidden="true"></div>
-    <div id="app-version-badge" class="app-version-badge" title="Phiên bản hiện tại">v26.12.26.1201</div>
+    <div id="app-version-badge" class="app-version-badge" title="Phiên bản hiện tại">v26.12.26.1320</div>
 
-    <script type="module" src="js/firebase_sync.js?v=202612261201"></script>
+    <script type="module" src="js/firebase_sync.js?v=202612261320"></script>
     <script>window.KVTM_STATIC_MODE = true;</script>
-    <script src="js/catalog_data.js?v=202612261201"></script>
-    <script src="js/local_backend.js?v=202612261201"></script>
-    <script src="js/api.js?v=202612261201"></script>
-    <script src="js/sound.js?v=202612261201"></script>
-    <script src="js/sprites.js?v=202612261201"></script>
-    <script src="js/admin.js?v=202612261201"></script>
-    <script src="js/game.js?v=202612261201"></script>
+    <script src="js/catalog_data.js?v=202612261320"></script>
+    <script src="js/local_backend.js?v=202612261320"></script>
+    <script src="js/api.js?v=202612261320"></script>
+    <script src="js/sound.js?v=202612261320"></script>
+    <script src="js/sprites.js?v=202612261320"></script>
+    <script src="js/admin.js?v=202612261320"></script>
+    <script src="js/game.js?v=202612261320"></script>
 </body>
 </html>

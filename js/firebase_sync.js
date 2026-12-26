@@ -334,6 +334,7 @@ const CloudSync = {
         const bugsCount = slots.filter(s => s.has_bug).length;
         const readyCount = slots.filter(s => s.plant_code && now >= (s.planted_at || 0) + (s.grow_duration || 0)).length;
         const decor = (typeof CloudDecor !== "undefined") ? CloudDecor.load() : { owned: [], floors: {} };
+        const ownedPets = (typeof PetInventory !== "undefined") ? PetInventory.load() : [];
 
         return {
             gardenId: gid,
@@ -352,6 +353,7 @@ const CloudSync = {
             inventory: state.inventory || [],
             user_machines: state.user_machines || [],
             decor,
+            ownedPets,
             stats: { bugsCount, readyCount },
             updatedAt: Date.now()
         };
@@ -369,6 +371,36 @@ const CloudSync = {
             floors: (rawDecor.floors && typeof rawDecor.floors === "object") ? rawDecor.floors : {},
             petCustom: (rawDecor.petCustom && typeof rawDecor.petCustom === "object") ? rawDecor.petCustom : {}
         };
+        // Safe migration: preserve existing ownedPets OR migrate legacy decor.owned pet_* entries once without data loss!
+        let ownedPets = Array.isArray(remote.ownedPets)
+            ? remote.ownedPets.filter(Boolean)
+            : (remote.ownedPets && typeof remote.ownedPets === "object" ? Object.values(remote.ownedPets).filter(Boolean) : null);
+        if (!ownedPets) {
+            ownedPets = [];
+            const legacyPetCodes = mergedDecor.owned.filter(c => String(c || "").startsWith("pet_"));
+            legacyPetCodes.forEach((code, idx) => {
+                const speciesId = String(code).replace(/^pet_/, "");
+                const custom = mergedDecor.petCustom?.[code] || {};
+                let flIdx = null;
+                for (const [fk, arr] of Object.entries(mergedDecor.floors || {})) {
+                    if (Array.isArray(arr) && arr.includes(code)) {
+                        flIdx = Number(fk);
+                        break;
+                    }
+                }
+                const cat = (typeof window !== "undefined" && Array.isArray(window.PET_CATALOG))
+                    ? window.PET_CATALOG.find(p => p.speciesId === speciesId)
+                    : null;
+                ownedPets.push({
+                    instanceId: `pet_mig_${speciesId}_${idx}`,
+                    speciesId,
+                    customName: custom.customName || (cat ? cat.name : speciesId),
+                    customSound: custom.customSound || (cat ? cat.soundText : "gâu gâu"),
+                    floorIndex: flIdx,
+                    receivedAt: Number(remote.updatedAt || Date.now()) - idx * 1000
+                });
+            });
+        }
         return {
             level: 1,
             exp: 0,
@@ -380,6 +412,7 @@ const CloudSync = {
             wheel_pot_code: "",
             ...remote,
             decor: mergedDecor,
+            ownedPets,
             garden_slots: Array.isArray(remote.garden_slots) ? remote.garden_slots.filter(Boolean) : Object.values(remote.garden_slots || {}).filter(Boolean),
             inventory: Array.isArray(remote.inventory) ? remote.inventory.filter(Boolean) : Object.values(remote.inventory || {}).filter(Boolean),
             user_machines: Array.isArray(remote.user_machines) ? remote.user_machines.filter(Boolean) : Object.values(remote.user_machines || {}).filter(Boolean),
@@ -801,17 +834,20 @@ const CloudSync = {
             throw new Error("Chậu này đã bị hái trộm 1 lần rồi — không thể hái thêm để giữ hòa khí!");
         }
 
-        // 1. Check 12 Zodiac Guard Pet on this floor FIRST (80% anti-steal guard!)
+        // 1. Check 12 Zodiac Guard Pet on this floor FIRST (80% anti-steal guard! Checks ownedPets first, falls back to legacy decor.floors)
         const floorDecor = data.decor?.floors?.[String(slot.floor_index)] || [];
-        const guardPetCode = floorDecor.find(c => String(c || "").startsWith("pet_"));
+        const ownedPetsArr = Array.isArray(data.ownedPets) ? data.ownedPets : Object.values(data.ownedPets || {});
+        const guardPetInst = ownedPetsArr.find(p => p && p.floorIndex !== null && p.floorIndex !== undefined && Number(p.floorIndex) === Number(slot.floor_index));
+        const guardPetCode = guardPetInst ? `pet_${guardPetInst.speciesId}` : floorDecor.find(c => String(c || "").startsWith("pet_"));
         const plantName = typeof plantNameLookup === "function" ? plantNameLookup(slot.plant_code) : slot.plant_code;
         const logs = Array.isArray(data.visitLog) ? data.visitLog.slice(-9) : [];
 
         if (guardPetCode && Math.random() < 0.80) {
-            const petInfo = (typeof window !== "undefined" && Array.isArray(window.DECOR_CATALOG))
-                ? window.DECOR_CATALOG.find(d => d.code === guardPetCode)
+            const speciesId = String(guardPetCode).replace(/^pet_/, "");
+            const petInfo = (typeof window !== "undefined" && Array.isArray(window.PET_CATALOG))
+                ? window.PET_CATALOG.find(d => d.speciesId === speciesId || d.code === guardPetCode)
                 : null;
-            const customPet = data.decor?.petCustom?.[guardPetCode];
+            const customPet = guardPetInst || data.decor?.petCustom?.[guardPetCode];
             const petName = (customPet && customPet.customName) ? customPet.customName : (petInfo ? petInfo.name : "Thú Cưng");
             const petSound = (customPet && customPet.customSound) ? customPet.customSound : (petInfo ? (petInfo.soundText || "gâu gâu") : "gâu gâu");
             this.incStealsUsedToday(gid);
