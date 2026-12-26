@@ -60,6 +60,8 @@ const CloudSync = {
     _activeRemoteSessionId: "",
     _heartbeatTimer: null,
     _unsubSession: null,
+    _unsubMailbox: null,
+    _lastSeenMailAt: Number(localStorage.getItem("kvtm_last_mail_at") || 0),
 
     getSessionId() {
         let sid = sessionStorage.getItem("kvtm_session_id");
@@ -685,11 +687,26 @@ const CloudSync = {
         });
         data.visitLog = logs;
 
+        const mailId = "mail_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+        const mailObj = {
+            id: mailId,
+            sender: `🏡 ${senderName}`,
+            title: "🎁 Túi Mù Bí Ẩn Từ Bạn Bè",
+            message: "Túi mù sẽ ngẫu nhiên tất cả vật phẩm từ dỏm cho tới cực xịn. Tùy vào nhân phẩm của chủ vườn. He he he",
+            itemType: "blind_bag",
+            itemId: bagId,
+            itemName: "Túi Mù Bí Ẩn",
+            amount: 1,
+            createdAt: Date.now(),
+            claimed: false
+        };
+
         await Promise.all([
             update(gRef, {
                 [`blindBags/${bagId}`]: bagObj,
                 visitLog: logs
             }),
+            set(ref(rtdb, `mailboxes/${targetGid}/${mailId}`), mailObj),
             update(ref(rtdb, `gardens/${myGid}`), {
                 blindBagLastSentDate: td
             })
@@ -1254,71 +1271,101 @@ const CloudSync = {
         }
     },
 
-    // Admin: Grant any item (pot/crop/product/special) or currency (gold/diamonds) directly to a player's Firebase garden + send gift notification!
-    async adminGrantGift(gardenId, itemType, itemCode, quantity, itemLabel = "", petMeta = null) {
+    // ================= FIREBASE MAILBOX SYSTEM (mailboxes/{gardenId}/{mailId}) =================
+    // Zero conflict with active player auto-save!
+    listenMyMailbox(gid, onMailUpdate) {
+        this.stopMailboxListener();
+        if (!rtdb || !gid) return;
+        const mRef = ref(rtdb, `mailboxes/${String(gid).trim().toUpperCase()}`);
+        const cb = (snap) => {
+            const raw = snap.exists() ? (snap.val() || {}) : {};
+            const list = Object.values(raw)
+                .filter(m => m && m.id)
+                .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+            const freshUnclaimed = list.filter(m => !m.claimed && (m.createdAt || 0) > this._lastSeenMailAt);
+            if (freshUnclaimed.length > 0) {
+                const maxAt = Math.max(...freshUnclaimed.map(m => m.createdAt || 0));
+                this._lastSeenMailAt = maxAt;
+                localStorage.setItem("kvtm_last_mail_at", String(maxAt));
+                if (typeof Game !== "undefined" && Game.toast) {
+                    Game.toast("📬 Bạn có thư quà tặng mới trong Hộp Thư!", "info");
+                }
+                if (typeof SoundFX !== "undefined") SoundFX.playCoin();
+            }
+
+            if (typeof onMailUpdate === "function") onMailUpdate(list);
+        };
+        onValue(mRef, cb);
+        this._unsubMailbox = () => off(mRef, "value", cb);
+    },
+
+    stopMailboxListener() {
+        if (this._unsubMailbox) {
+            this._unsubMailbox();
+            this._unsubMailbox = null;
+        }
+    },
+
+    async sendMail(targetGid, payload) {
+        if (!rtdb || !targetGid) throw new Error("Chưa kết nối Firebase hoặc thiếu Mã Vườn");
+        const gid = String(targetGid).trim().toUpperCase();
+        const mailId = "mail_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+        const mailObj = {
+            id: mailId,
+            sender: payload.sender || "Quản Trị Viên (Admin)",
+            title: payload.title || "Quà Tặng Từ Quản Trị Viên",
+            message: payload.message || "",
+            itemType: payload.itemType || "currency",
+            itemId: payload.itemId || "gold",
+            itemName: payload.itemName || payload.itemId || "Quà Tặng",
+            amount: Math.max(1, Number(payload.amount || 1)),
+            customName: payload.customName || "",
+            customSound: payload.customSound || "",
+            createdAt: Date.now(),
+            claimed: false
+        };
+        await set(ref(rtdb, `mailboxes/${gid}/${mailId}`), mailObj);
+        return { ok: true, mailId, mail: mailObj };
+    },
+
+    async markMailClaimed(gid, mailId) {
+        if (!rtdb || !gid || !mailId) return false;
+        const g = String(gid).trim().toUpperCase();
+        await update(ref(rtdb, `mailboxes/${g}/${mailId}`), {
+            claimed: true,
+            claimedAt: Date.now()
+        });
+        return true;
+    },
+
+    async deleteClaimedMails(gid, mailIds = []) {
+        if (!rtdb || !gid || !mailIds.length) return false;
+        const g = String(gid).trim().toUpperCase();
+        const updates = {};
+        mailIds.forEach(id => { updates[id] = null; });
+        await update(ref(rtdb, `mailboxes/${g}`), updates);
+        return true;
+    },
+
+    // Admin: Send any gift cleanly to player's Firebase Mailbox (mailboxes/{gardenId}/{mailId}) — ZERO overwrite conflict!
+    async adminGrantGift(gardenId, itemType, itemCode, quantity, itemLabel = "", petMeta = null, customNote = "") {
         if (!rtdb || !gardenId) throw new Error("Chưa kết nối Firebase hoặc thiếu Mã Vườn");
         const gid = String(gardenId).trim().toUpperCase();
         const qty = Math.max(1, Number(quantity || 1));
-        const gRef = ref(rtdb, `gardens/${gid}`);
-        const snap = await get(gRef);
-        if (!snap.exists()) throw new Error(`Không tìm thấy khu vườn #${gid} trên Firebase!`);
-        const data = snap.val();
-        const nowMs = Date.now();
-        const logs = Array.isArray(data.visitLog) ? data.visitLog.slice(-9) : [];
-        const label = (petMeta && petMeta.customName) ? `${petMeta.customName} ("${petMeta.customSound || ''}")` : (itemLabel || itemCode);
-        logs.push({
-            fromId: "ADMIN",
-            fromName: "👑 Quản Trị Viên",
-            action: (itemType === "pet")
-                ? `đã gửi tặng bạn thú cưng LIMITED ${label}! 🐾🎁`
-                : `đã gửi tặng bạn x${qty.toLocaleString()} ${label}! 🎁`,
-            at: nowMs
+        return this.sendMail(gid, {
+            sender: "Quản Trị Viên (Admin)",
+            title: itemType === "pet"
+                ? "🐾 Quà Thú Cưng LIMITED Từ Quản Trị Viên"
+                : "🎁 Quà Tặng Từ Quản Trị Viên",
+            message: String(customNote || "").trim(),
+            itemType,
+            itemId: itemCode,
+            itemName: itemLabel || itemCode,
+            amount: qty,
+            customName: petMeta?.customName || "",
+            customSound: petMeta?.customSound || ""
         });
-
-        if (itemType === "currency") {
-            const newGold = (Number(data.gold) || 0) + (itemCode === "gold" ? qty : 0);
-            const newDiamonds = (Number(data.diamonds) || 0) + (itemCode === "diamonds" ? qty : 0);
-            const patch = { gold: newGold, diamonds: newDiamonds, visitLog: logs, updatedAt: nowMs };
-            await Promise.all([
-                update(gRef, patch),
-                update(ref(rtdb, `garden_index/${gid}`), { gold: newGold, diamonds: newDiamonds, updatedAt: nowMs })
-            ]);
-            if (this._gardenCache[gid]) Object.assign(this._gardenCache[gid], patch);
-            return { ok: true, gold: newGold, diamonds: newDiamonds };
-        }
-
-        if (itemType === "decor" || itemType === "pet") {
-            const decor = data.decor && typeof data.decor === "object"
-                ? {
-                    owned: Array.isArray(data.decor.owned) ? [...data.decor.owned] : [],
-                    floors: { ...(data.decor.floors || {}) },
-                    petCustom: { ...(data.decor.petCustom || {}) }
-                }
-                : { owned: [], floors: {}, petCustom: {} };
-            if (!decor.owned.includes(itemCode)) decor.owned.push(itemCode);
-            if (itemType === "pet" && petMeta && (petMeta.customName || petMeta.customSound)) {
-                decor.petCustom[itemCode] = {
-                    customName: String(petMeta.customName || "").trim(),
-                    customSound: String(petMeta.customSound || "").trim()
-                };
-            }
-            const patch = { decor, visitLog: logs, updatedAt: nowMs };
-            await update(gRef, patch);
-            if (this._gardenCache[gid]) Object.assign(this._gardenCache[gid], patch);
-            return { ok: true, decor };
-        }
-
-        const inv = Array.isArray(data.inventory) ? data.inventory.map(x => ({ ...x })) : Object.values(data.inventory || {}).map(x => ({ ...x }));
-        const existing = inv.find(x => x && x.item_type === itemType && x.item_code === itemCode);
-        if (existing) {
-            existing.quantity = (Number(existing.quantity) || 0) + qty;
-        } else {
-            inv.push({ item_type: itemType, item_code: itemCode, quantity: qty });
-        }
-        const patch = { inventory: inv, visitLog: logs, updatedAt: nowMs };
-        await update(gRef, patch);
-        if (this._gardenCache[gid]) Object.assign(this._gardenCache[gid], patch);
-        return { ok: true };
     }
 };
 

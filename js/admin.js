@@ -221,10 +221,10 @@ const AdminUI = {
                     <label><span>Màu chính</span><input type="color" name="color" value="#3b82f6" /></label>
                     <label><span>Màu phụ</span><input type="color" name="accent" value="#93c5fd" /></label>
                     <label><span>Cấp mở khóa</span><input type="number" name="unlock_level" value="1" min="1" /></label>
-                    <label><span>Giá hạt giống (<img src="assets/ui/icon_gold.png?v=202612261044" alt="Vàng" class="gold-icon" />)</span><input type="number" name="seed_price" value="50" min="1" /></label>
+                    <label><span>Giá hạt giống (<img src="assets/ui/icon_gold.png?v=202612261052" alt="Vàng" class="gold-icon" />)</span><input type="number" name="seed_price" value="50" min="1" /></label>
                     <label><span>Thời gian lớn (giây)</span><input type="number" name="grow_time" value="40" min="5" /></label>
                     <label><span>Sản lượng thu</span><input type="number" name="harvest_yield" value="2" min="1" /></label>
-                    <label><span>Giá bán 1 sản phẩm (<img src="assets/ui/icon_gold.png?v=202612261044" alt="Vàng" class="gold-icon" />)</span><input type="number" name="sell_price" value="75" min="1" /></label>
+                    <label><span>Giá bán 1 sản phẩm (<img src="assets/ui/icon_gold.png?v=202612261052" alt="Vàng" class="gold-icon" />)</span><input type="number" name="sell_price" value="75" min="1" /></label>
                     <label><span>EXP thưởng</span><input type="number" name="exp_reward" value="25" min="1" /></label>
                     <label><span>Mô tả</span><input name="description" placeholder="Loài hoa quý hiếm..." /></label>
                 </div>
@@ -243,10 +243,10 @@ const AdminUI = {
                             <td><code>${p.code}</code></td>
                             <td><strong>${p.name}</strong></td>
                             <td>${p.unlock_level}</td>
-                            <td><img src="assets/ui/icon_gold.png?v=202612261044" alt="Vàng" class="gold-icon" />${p.seed_price}</td>
+                            <td><img src="assets/ui/icon_gold.png?v=202612261052" alt="Vàng" class="gold-icon" />${p.seed_price}</td>
                             <td>${p.grow_time}s</td>
                             <td>x${p.harvest_yield}</td>
-                            <td><img src="assets/ui/icon_gold.png?v=202612261044" alt="Vàng" class="gold-icon" />${p.sell_price}</td>
+                            <td><img src="assets/ui/icon_gold.png?v=202612261052" alt="Vàng" class="gold-icon" />${p.sell_price}</td>
                             <td>+${p.exp_reward}</td>
                             <td>
                                 <button class="btn-glossy btn-blue btn-xs" onclick='AdminUI.fillPlant(${JSON.stringify(p).replace(/'/g, "&#39;")})'>Sửa</button>
@@ -304,7 +304,7 @@ const AdminUI = {
                     <label><span>Màu chính</span><input type="color" name="color" value="#f97316" /></label>
                     <label><span>Màu viền</span><input type="color" name="accent" value="#fde047" /></label>
                     <label><span>Cấp mở khóa</span><input type="number" name="unlock_level" value="1" min="1" /></label>
-                    <label><span>Giá Vàng (<img src="assets/ui/icon_gold.png?v=202612261044" alt="Vàng" class="gold-icon" />)</span><input type="number" name="price_gold" value="500" min="0" /></label>
+                    <label><span>Giá Vàng (<img src="assets/ui/icon_gold.png?v=202612261052" alt="Vàng" class="gold-icon" />)</span><input type="number" name="price_gold" value="500" min="0" /></label>
                     <label><span>Giá Kim Cương (💎)</span><input type="number" name="price_diamonds" value="0" min="0" /></label>
                     <label><span>+Tốc độ lớn (%)</span><input type="number" name="speed_bonus" value="15" min="0" /></label>
                     <label><span>+EXP (%)</span><input type="number" name="exp_bonus" value="15" min="0" /></label>
@@ -316,7 +316,7 @@ const AdminUI = {
             </form>
         </div>
         <div class="admin-section">
-            <h3><img src="assets/sprites/pot_royal_gold.png?v=202612261044" alt="" class="ui-inline-icon" /> Danh Sách Chậu Cây (${this.data.pots.length})</h3>
+            <h3><img src="assets/sprites/pot_royal_gold.png?v=202612261052" alt="" class="ui-inline-icon" /> Danh Sách Chậu Cây (${this.data.pots.length})</h3>
             <div class="admin-table-wrap">
                 <table class="admin-table">
                     <thead><tr><th>Hình</th><th>Mã</th><th>Tên</th><th>Hạng</th><th>Cấp</th><th>Giá</th><th>Buff</th><th>Thao Tác</th></tr></thead>
@@ -328,8 +328,8 @@ const AdminUI = {
                             <td><strong>${p.name}</strong></td>
                             <td>${p.tier}</td>
                             <td>${p.unlock_level}</td>
-                            <td>${p.price_diamonds > 0 ? `💎${p.price_diamonds}` : `<img src="assets/ui/icon_gold.png?v=202612261044" alt="Vàng" class="gold-icon" />${p.price_gold}`}</td>
-                            <td>⚡+${p.speed_bonus}% ⭐+${p.exp_bonus}% <img src="assets/ui/icon_gold.png?v=202612261044" alt="Vàng" class="gold-icon" />+${p.gold_bonus}%</td>
+                            <td>${p.price_diamonds > 0 ? `💎${p.price_diamonds}` : `<img src="assets/ui/icon_gold.png?v=202612261052" alt="Vàng" class="gold-icon" />${p.price_gold}`}</td>
+                            <td>⚡+${p.speed_bonus}% ⭐+${p.exp_bonus}% <img src="assets/ui/icon_gold.png?v=202612261052" alt="Vàng" class="gold-icon" />+${p.gold_bonus}%</td>
                             <td>
                                 <button class="btn-glossy btn-blue btn-xs" onclick='AdminUI.fillPot(${JSON.stringify(p).replace(/'/g, "&#39;")})'>Sửa</button>
                                 <button class="btn-glossy btn-red btn-xs" onclick="AdminUI.deleteItem('pots','${p.code}')">Xóa</button>
@@ -373,7 +373,7 @@ const AdminUI = {
                     <label><span>Màu chính</span><input type="color" name="color" value="#ec4899" /></label>
                     <label><span>Màu phụ</span><input type="color" name="accent" value="#fbcfe8" /></label>
                     <label><span>Cấp mở khóa</span><input type="number" name="unlock_level" value="3" min="1" /></label>
-                    <label><span>Chi phí xây (<img src="assets/ui/icon_gold.png?v=202612261044" alt="Vàng" class="gold-icon" />)</span><input type="number" name="build_cost" value="800" min="0" /></label>
+                    <label><span>Chi phí xây (<img src="assets/ui/icon_gold.png?v=202612261052" alt="Vàng" class="gold-icon" />)</span><input type="number" name="build_cost" value="800" min="0" /></label>
                     <label><span>Mô tả</span><input name="description" placeholder="Chế tạo kẹo ngọt..." /></label>
                 </div>
                 <button type="submit" class="btn-glossy btn-green btn-sm">💾 Lưu Máy</button>
@@ -394,7 +394,7 @@ const AdminUI = {
                     <label><span>Màu hiển thị</span><input type="color" name="color" value="#f43f5e" /></label>
                     <label><span>Nguyên liệu (JSON: {"rose":2})</span><input name="ingredients" required value='{"rose":2,"cotton":1}' /></label>
                     <label><span>Thời gian (giây)</span><input type="number" name="craft_time" value="45" min="5" /></label>
-                    <label><span>Giá bán (<img src="assets/ui/icon_gold.png?v=202612261044" alt="Vàng" class="gold-icon" />)</span><input type="number" name="sell_price" value="220" min="1" /></label>
+                    <label><span>Giá bán (<img src="assets/ui/icon_gold.png?v=202612261052" alt="Vàng" class="gold-icon" />)</span><input type="number" name="sell_price" value="220" min="1" /></label>
                     <label><span>EXP thưởng</span><input type="number" name="exp_reward" value="50" min="1" /></label>
                 </div>
                 <button type="submit" class="btn-glossy btn-amber btn-sm">💾 Lưu Công Thức</button>
@@ -414,7 +414,7 @@ const AdminUI = {
                             <td><strong>${r.name}</strong></td>
                             <td><code>${JSON.stringify(r.ingredients)}</code></td>
                             <td>${r.craft_time}s</td>
-                            <td><img src="assets/ui/icon_gold.png?v=202612261044" alt="Vàng" class="gold-icon" />${r.sell_price}</td>
+                            <td><img src="assets/ui/icon_gold.png?v=202612261052" alt="Vàng" class="gold-icon" />${r.sell_price}</td>
                             <td>+${r.exp_reward}</td>
                             <td><button class="btn-glossy btn-red btn-xs" onclick="AdminUI.deleteItem('recipes','${r.code}')">Xóa</button></td>
                         </tr>`).join('')}
@@ -535,6 +535,9 @@ const AdminUI = {
                     </label>
                     <label><span>Số lượng tặng</span>
                         <input type="number" name="quantity" id="admin-grant-qty" value="${this.grantType === 'currency' ? 1000 : 1}" min="1" />
+                    </label>
+                    <label style="grid-column:1/-1;"><span>💌 Lời nhắn gửi kèm vào Hộp Thư (tùy chọn)</span>
+                        <input type="text" name="custom_note" id="admin-grant-note" maxlength="120" placeholder="vd: Chúc bạn chơi Khu Vườn Trên Mây vui vẻ! 🎁" />
                     </label>
                 </div>
                 <input type="hidden" name="item_code" id="admin-grant-code" value="${esc(this.grantCode || 'dragon_legend')}" />
@@ -752,7 +755,7 @@ const AdminUI = {
             }));
         }
         return [
-            { code: 'gold', name: 'Vàng', art: '<img src="assets/ui/icon_gold.png?v=202612261044" alt="Vàng" style="width:36px;height:36px;object-fit:contain;" />', miniArt: '<img src="assets/ui/icon_gold.png?v=202612261044" alt="Vàng" class="gold-icon" />' },
+            { code: 'gold', name: 'Vàng', art: '<img src="assets/ui/icon_gold.png?v=202612261052" alt="Vàng" style="width:36px;height:36px;object-fit:contain;" />', miniArt: '<img src="assets/ui/icon_gold.png?v=202612261052" alt="Vàng" class="gold-icon" />' },
             { code: 'diamonds', name: 'Kim Cương', art: '<span style="font-size:30px;">💎</span>', miniArt: '<span style="font-size:18px;">💎</span>' },
         ];
     },
@@ -924,46 +927,18 @@ const AdminUI = {
         const itemLabel = petMeta ? `${petMeta.customName} ("${petMeta.customSound}")` : (cur ? cur.name : body.item_code);
 
         try {
-            // 1. Grant directly on Firebase Realtime Database (works for ALL cloud players across PC & iPhone + sends gift alert!)
+            // Send cleanly to player's Firebase Mailbox (mailboxes/{gardenId}/{mailId}) — ZERO auto-save conflict!
+            const customNote = (document.getElementById('admin-grant-note')?.value || '').trim();
             if (target.gardenId && window.CloudSync && CloudSync.ready) {
-                await CloudSync.adminGrantGift(target.gardenId, body.item_type, body.item_code, qty, itemLabel, petMeta);
-                // If Admin gifted a pet/decor to themselves, immediately update local CloudDecor too!
-                if ((body.item_type === 'pet' || body.item_type === 'decor') && target.gardenId === CloudSync.gardenId && typeof CloudDecor !== 'undefined') {
-                    const ld = CloudDecor.load();
-                    if (!ld.owned.includes(body.item_code)) ld.owned.push(body.item_code);
-                    if (petMeta) {
-                        ld.petCustom = ld.petCustom || {};
-                        ld.petCustom[body.item_code] = petMeta;
-                    }
-                    CloudDecor.save(ld);
-                    Game.renderGarden();
-                }
-            }
-            // 2. Also update local backend if this account exists locally
-            if (target.localId && body.item_type !== 'decor' && body.item_type !== 'pet') {
-                if (body.item_type === 'currency') {
-                    await API.post('/api/admin/users/update', {
-                        user_id: target.localId,
-                        display_name: target.display_name,
-                        role: target.role,
-                        level: target.level,
-                        gold: (target.gold || 0) + (body.item_code === 'gold' ? qty : 0),
-                        diamonds: (target.diamonds || 0) + (body.item_code === 'diamonds' ? qty : 0),
-                        floors_unlocked: target.floors_unlocked,
-                        is_banned: target.is_banned,
-                    });
-                } else {
-                    await API.post('/api/admin/users/grant-item', {
-                        user_id: target.localId,
-                        item_type: body.item_type,
-                        item_code: body.item_code,
-                        quantity: qty
-                    });
-                }
+                await CloudSync.adminGrantGift(target.gardenId, body.item_type, body.item_code, qty, itemLabel, petMeta, customNote);
+            } else {
+                throw new Error('Người chơi này chưa có Mã Vườn Firebase để nhận thư!');
             }
             SoundFX.playLevelUp();
-            const idTag = target.gardenId ? `#${target.gardenId}` : `#${target.localId}`;
-            Game.toast(`🎁 Đã gửi tặng x${qty.toLocaleString()} ${itemLabel} cho ${target.display_name} (${idTag})!`);
+            const idTag = `#${target.gardenId}`;
+            Game.toast(`📬 Đã gửi thư quà tặng ${body.item_type === 'pet' ? itemLabel : `x${qty.toLocaleString()} ${itemLabel}`} vào Hộp Thư của ${target.display_name} (${idTag})!`);
+            const noteEl = document.getElementById('admin-grant-note');
+            if (noteEl) noteEl.value = '';
             await this.reload();
         } catch (err) {
             SoundFX.playError();

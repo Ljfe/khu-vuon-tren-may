@@ -49,7 +49,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 .auth-screen {
     position: fixed;
     inset: 0;
-    background: url('../assets/login_banner.jpg?v=202612261044') center/cover no-repeat;
+    background: url('../assets/login_banner.jpg?v=202612261052') center/cover no-repeat;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -326,7 +326,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     inset: 0;
     width: 100vw;
     height: 100vh;
-    background: url('../assets/sky_bg.png?v=202612261044') center/cover no-repeat;
+    background: url('../assets/sky_bg.png?v=202612261052') center/cover no-repeat;
     z-index: 0;
     overflow: hidden;
 }
@@ -2389,6 +2389,138 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     background: #fefce8;
     border: 1.5px solid #fde047;
 }
+
+/* ================= HUD MAILBOX BUTTON & 2.5D MAILBOX MODAL ================= */
+.res-mailbox {
+    position: relative;
+    cursor: pointer;
+    background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%) !important;
+    border-color: #fde68a !important;
+}
+.res-mailbox:hover { transform: scale(1.07); }
+.res-mailbox.has-unread .mailbox-hud-img {
+    animation: mailboxBounce 1.5s ease-in-out infinite;
+}
+.mailbox-badge {
+    top: -7px !important;
+    right: -6px !important;
+    min-width: 20px;
+    height: 20px;
+    font-size: 10.5px;
+}
+@keyframes mailboxBounce {
+    0%, 68%, 100% { transform: translateY(0) rotate(0deg); }
+    76% { transform: translateY(-4px) rotate(-8deg); }
+    84% { transform: translateY(-2px) rotate(8deg); }
+    92% { transform: translateY(-3px) rotate(-4deg); }
+}
+@media (max-width: 600px) {
+    .mailbox-hud-lbl { display: none; }
+    .res-mailbox { padding: 3px 6px !important; }
+}
+.mailbox-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 12px;
+    margin-bottom: 12px;
+    border-radius: 14px;
+    background: #fef3c7;
+    border: 2px solid #f59e0b;
+}
+.mailbox-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.mail-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 18px;
+    background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+    border: 2.5px solid #f59e0b;
+    box-shadow: 0 4px 12px rgba(120, 53, 15, 0.14);
+}
+.mail-card.claimed {
+    opacity: 0.62;
+    background: #f8fafc;
+    border-color: #cbd5e1;
+}
+.mail-card-art {
+    width: 56px;
+    height: 56px;
+    flex-shrink: 0;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.9);
+    border: 2px solid #fde68a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.mail-card-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+.mail-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-family: var(--font-display);
+    font-size: 14.5px;
+    color: #78350f;
+}
+.mail-time {
+    font-size: 11px;
+    font-weight: 700;
+    color: #92400e;
+    white-space: nowrap;
+}
+.mail-sender {
+    font-size: 12px;
+    font-weight: 700;
+    color: #9a3412;
+}
+.mail-note {
+    font-size: 12px;
+    font-style: italic;
+    font-weight: 700;
+    color: #581c87;
+    background: rgba(243, 232, 255, 0.75);
+    padding: 3px 8px;
+    border-radius: 8px;
+}
+.mail-reward-pill {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+    font-size: 12.5px;
+    color: #166534;
+}
+.mail-card-act {
+    flex-shrink: 0;
+}
+.mail-claimed-tag {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 800;
+}
+@media (max-width: 600px) {
+    .mail-card { flex-wrap: wrap; gap: 8px; }
+    .mail-card-act { width: 100%; display: flex; justify-content: flex-end; }
+}
 /* 2-Layer Smooth 60fps GPU Pet Patrol (.pet-mover horizontal + .pet-sprite-flip & .pet-sprite hop!) */
 .cloud-pet-lane {
     position: absolute;
@@ -3076,7 +3208,7 @@ body.battery-saver .bloom-fx-wrap {
 }
 .beanstalk-repeat-mid {
     width: 100%;
-    background-image: url('../assets/sprites/beanstalk_segment.png?v=202612261044');
+    background-image: url('../assets/sprites/beanstalk_segment.png?v=202612261052');
     background-repeat: repeat-y;
     background-size: 100% auto;
     background-position: top center;

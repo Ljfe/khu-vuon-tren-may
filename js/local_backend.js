@@ -922,6 +922,18 @@ const LocalBackend = {
             const lvl = this._addExp(db, user, Number(body.exp || 30));
             return { ok: true, level_info: lvl, state: this._state(db, user) };
         }
+        if (method === 'POST' && path === '/api/mailbox/claim') {
+            const itype = String(body.item_type || '').trim();
+            const icode = String(body.item_code || '').trim();
+            const qty = Math.max(1, Number(body.quantity || 1));
+            if (itype === 'currency') {
+                if (icode === 'gold') user.gold += qty;
+                else if (icode === 'diamonds') user.diamonds += qty;
+            } else if (['pot', 'crop', 'seed', 'product', 'special'].includes(itype)) {
+                this._addInv(db, uid, itype, icode, qty);
+            }
+            return { ok: true, state: this._state(db, user) };
+        }
         if (method === 'POST' && path === '/api/friends/blindbag-open') {
             const roll = Math.random();
             const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
