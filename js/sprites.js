@@ -1,27 +1,56 @@
 // ZingPlay / Zing Me 2.5D Hand-Painted PNG Sprite Renderer + Live Elemental VFX
 const Sprites = {
-    // 2.5D Fluffy Multi-Color Cloud Island Platform (cycles 5 pastel palettes: Gold -> Pink -> Mint -> Lavender -> Rainbow)
+    // 2.5D Fluffy Multi-Color Cloud Island Platform (Layer 1 Back + Layer 3 Front Cloud Puff Collar & Soft AO Contact Shadow!)
     cloudIsland(floorNum, isLocked = false) {
         const themeIdx = ((Math.max(1, Number(floorNum) || 1) - 1) % 5) + 1; // 1..5
+        const collarHtml = isLocked ? '' : `
+        <div class="cloud-collar cloud-theme-${themeIdx}" aria-hidden="true">
+            <div class="cloud-collar-ao-top"></div>
+            <svg class="cloud-collar-puff" viewBox="0 0 260 110" preserveAspectRatio="none">
+                <defs>
+                    <linearGradient id="cPuffGrad_${themeIdx}" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.98"/>
+                        <stop offset="62%" stop-color="#f0f9ff" stop-opacity="0.96"/>
+                        <stop offset="100%" stop-color="var(--cloud-tint, #fde68a)" stop-opacity="0.92"/>
+                    </linearGradient>
+                    <radialGradient id="cPuffSoft" cx="50%" cy="60%" r="55%">
+                        <stop offset="0%" stop-color="#ffffff" stop-opacity="1"/>
+                        <stop offset="78%" stop-color="#f8fafc" stop-opacity="0.94"/>
+                        <stop offset="100%" stop-color="#e0f2fe" stop-opacity="0"/>
+                    </radialGradient>
+                </defs>
+                <!-- Soft lower contact shadow under cloud belly where trunk exits below -->
+                <ellipse cx="130" cy="96" rx="74" ry="13" fill="rgba(15, 55, 35, 0.24)"/>
+                <!-- Multi-lobe fluffy front cloud collar hugging the lower half of the Beanstalk -->
+                <path d="M 16,84 C 12,62 34,46 60,52 C 74,34 104,34 122,46 C 142,32 178,34 192,50 C 218,44 246,58 244,82 C 242,96 218,100 190,98 C 166,104 134,104 114,98 C 86,104 42,102 22,94 Z"
+                      fill="url(#cPuffGrad_${themeIdx})"/>
+                <!-- Creamy sunlit upper puff highlights -->
+                <ellipse cx="76" cy="58" rx="34" ry="16" fill="url(#cPuffSoft)" opacity="0.92"/>
+                <ellipse cx="134" cy="54" rx="40" ry="18" fill="url(#cPuffSoft)" opacity="0.95"/>
+                <ellipse cx="188" cy="60" rx="32" ry="15" fill="url(#cPuffSoft)" opacity="0.88"/>
+            </svg>
+            <div class="cloud-collar-ao-bottom"></div>
+        </div>`;
         return `
         <div class="cloud-island-wrap cloud-theme-${themeIdx} ${isLocked ? 'locked' : ''}" aria-hidden="true">
-            <img src="assets/sprites/cloud_island.png?v=202612261554" alt="Tầng Mây ${floorNum}" class="cloud-island-img ${isLocked ? 'locked' : ''}" draggable="false" />
+            <img src="assets/sprites/cloud_island.png?v=202612261606" alt="Tầng Mây ${floorNum}" class="cloud-island-img ${isLocked ? 'locked' : ''}" draggable="false" />
             <div class="cloud-belly-tint"></div>
-        </div>`;
+        </div>
+        ${collarHtml}`;
     },
 
     // 2.5D Hand-Painted Seamless Infinite Beanstalk (Top + CSS repeat-y Middle + Base = only 3 DOM nodes even at 100 floors!)
     beanstalkStack(midHeightPx = 600) {
         const h = Math.max(120, Math.round(midHeightPx));
         return `
-            <img src="assets/sprites/beanstalk_top.png?v=202612261554" alt="" class="beanstalk-piece beanstalk-top-piece" draggable="false" />
+            <img src="assets/sprites/beanstalk_top.png?v=202612261606" alt="" class="beanstalk-piece beanstalk-top-piece" draggable="false" />
             <div class="beanstalk-piece beanstalk-repeat-mid" style="height:${h}px;"></div>
-            <img src="assets/sprites/beanstalk_base.png?v=202612261554" alt="" class="beanstalk-piece beanstalk-base-piece" draggable="false" />`;
+            <img src="assets/sprites/beanstalk_base.png?v=202612261606" alt="" class="beanstalk-piece beanstalk-base-piece" draggable="false" />`;
     },
 
     // 2.5D Hand-Painted Floating Royal Airship
     floatingAirship() {
-        return `<img src="assets/sprites/airship_balloon.png?v=202612261554" alt="Khinh Khí Cầu Hoàng Gia" class="floating-airship-img" draggable="false" />`;
+        return `<img src="assets/sprites/airship_balloon.png?v=202612261606" alt="Khinh Khí Cầu Hoàng Gia" class="floating-airship-img" draggable="false" />`;
     },
 
     getPotElement(potObj) {
@@ -204,7 +233,7 @@ const Sprites = {
 
         return `
         <div class="${fxClass}" style="width:${size}px;height:${Math.round(size * 0.92)}px;">
-            <img src="assets/${dir}/${asset.src}?v=202612261554" alt="${potObj?.name || 'Chậu'}"
+            <img src="assets/${dir}/${asset.src}?v=202612261606" alt="${potObj?.name || 'Chậu'}"
                  class="sprite-pot-img"
                  style="${asset.filter ? `filter:${asset.filter};` : ''}"
                  loading="lazy" decoding="async" draggable="false" />
@@ -282,7 +311,7 @@ const Sprites = {
             const scales = [0.62, 0.74];
             const sways = ['', 'sway-slow'];
             const dim = Math.round(size * scales[stage]);
-            return `<div class="plant-stage-wrap ${sways[stage]}" style="width:${dim}px;height:${dim}px;"><img src="assets/plants/${sharedFile}?v=202612261554" alt="${plantObj?.name || 'Cây'}" class="sprite-plant-img" loading="lazy" decoding="async" draggable="false" /></div>`;
+            return `<div class="plant-stage-wrap ${sways[stage]}" style="width:${dim}px;height:${dim}px;"><img src="assets/plants/${sharedFile}?v=202612261606" alt="${plantObj?.name || 'Cây'}" class="sprite-plant-img" loading="lazy" decoding="async" draggable="false" /></div>`;
         }
 
         // Stage 3 (stage=2): Budding / Unripe fruit
@@ -290,7 +319,7 @@ const Sprites = {
             const dir = hasNew34 ? 'plants' : 'sprites';
             const src = hasNew34 ? `${code}_3.png` : (hasDedicatedStages ? `${code}_3.png` : 'stage_2.png');
             const dim = Math.round(size * 0.88);
-            return `<div class="plant-stage-wrap sway-med" style="width:${dim}px;height:${dim}px;"><img src="assets/${dir}/${src}?v=202612261554" alt="${plantObj?.name || 'Cây'}" class="sprite-plant-img" loading="lazy" decoding="async" draggable="false" /></div>`;
+            return `<div class="plant-stage-wrap sway-med" style="width:${dim}px;height:${dim}px;"><img src="assets/${dir}/${src}?v=202612261606" alt="${plantObj?.name || 'Cây'}" class="sprite-plant-img" loading="lazy" decoding="async" draggable="false" /></div>`;
         }
 
         // Stage 4 (stage>=3 — Nở rộ / Chín mọng): 2.5D Hand-Painted Sprite + Effects!
@@ -308,7 +337,7 @@ const Sprites = {
         const isFrost = code === 'snowdrop' || code === 'blue_rose' || code === 'snow_lotus' || code === 'crystal_flower';
         return `
         <div class="bloom-fx-wrap ${isLegend ? 'bloom-legend' : ''} ${isFrost ? 'bloom-frost' : ''}" style="width:${size}px;height:${size}px;">
-            <img src="assets/${dir}/${asset.src}?v=202612261554" alt="${plantObj?.name || 'Hoa'}"
+            <img src="assets/${dir}/${asset.src}?v=202612261606" alt="${plantObj?.name || 'Hoa'}"
                  class="sprite-plant-img sway-bloom"
                  style="${asset.filter ? `filter:${asset.filter};` : ''}"
                  loading="lazy" decoding="async" draggable="false" />
@@ -328,7 +357,7 @@ const Sprites = {
         const src = isBeetle ? 'bug_beetle.png' : 'bug_caterpillar.png';
         return `
         <div class="bug-sprite-wrap" style="width:${size}px;height:${size}px;">
-            <img src="assets/sprites/${src}?v=202612261554" alt="Sâu Bọ" class="bug-sprite-img" draggable="false" />
+            <img src="assets/sprites/${src}?v=202612261606" alt="Sâu Bọ" class="bug-sprite-img" draggable="false" />
             <span class="bug-alert-dot">!</span>
         </div>`;
     },
@@ -366,7 +395,7 @@ const Sprites = {
         };
         const p = palettes[avatarCode] || palettes.red_riding;
         if (avatarCode === 'airship') {
-            return `<img src="assets/sprites/airship_balloon.png?v=202612261554" width="${size}" height="${size}" style="object-fit:contain;" alt="Khinh Khí Cầu" />`;
+            return `<img src="assets/sprites/airship_balloon.png?v=202612261606" width="${size}" height="${size}" style="object-fit:contain;" alt="Khinh Khí Cầu" />`;
         }
         return `
         <svg viewBox="0 0 64 64" width="${size}" height="${size}">
@@ -404,10 +433,10 @@ const Sprites = {
             return `<svg viewBox="0 0 64 64" width="${size}" height="${size}"><rect x="16" y="18" width="32" height="36" rx="8" fill="#4ade80" stroke="#14532d" stroke-width="2.5"/><path d="M22 18 L26 10 L38 10 L42 18 Z" fill="#fde047" stroke="#14532d" stroke-width="2"/><path d="M32 28 L35 35 L42 35 L36 39 L38 46 L32 42 L26 46 L28 39 L22 35 L29 35 Z" fill="#fffbeb"/></svg>`;
         }
         if (code === 'upgrade_stone') {
-            return `<img src="assets/ui/item_star_stone.png?v=202612261554" width="${size}" height="${size}" style="object-fit:contain;" alt="Đá Nâng Cấp" />`;
+            return `<img src="assets/ui/item_star_stone.png?v=202612261606" width="${size}" height="${size}" style="object-fit:contain;" alt="Đá Nâng Cấp" />`;
         }
         if (code === 'lucky_charm') {
-            return `<img src="assets/ui/item_magic_dust.png?v=202612261554" width="${size}" height="${size}" style="object-fit:contain;" alt="Bụi Phép May Mắn" />`;
+            return `<img src="assets/ui/item_magic_dust.png?v=202612261606" width="${size}" height="${size}" style="object-fit:contain;" alt="Bụi Phép May Mắn" />`;
         }
         return `<span style="font-size:${Math.round(size * 0.7)}px">✨</span>`;
     }

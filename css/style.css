@@ -49,7 +49,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 .auth-screen {
     position: fixed;
     inset: 0;
-    background: url('../assets/login_banner.jpg?v=202612261554') center/cover no-repeat;
+    background: url('../assets/login_banner.jpg?v=202612261606') center/cover no-repeat;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -326,7 +326,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     inset: 0;
     width: 100vw;
     height: 100vh;
-    background: url('../assets/sky_bg.png?v=202612261554') center/cover no-repeat;
+    background: url('../assets/sky_bg.png?v=202612261606') center/cover no-repeat;
     z-index: 0;
     overflow: hidden;
 }
@@ -845,28 +845,30 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 
 .floors-container {
     position: relative;
-    z-index: 2;
+    z-index: auto;
     display: flex;
     flex-direction: column;
     gap: clamp(28px, 3.6vh, 42px);
 }
 
-/* Sculpted Cloud Island Floor — pointer-events:none on shell; higher floors get higher z-index via inline style! */
+/* Sculpted Cloud Island Floor — z-index:auto allows 3-layer sandwiching with .beanstalk-spine (z:3)! */
 .cloud-floor {
     position: relative;
+    z-index: auto;
     width: 100%;
     padding: clamp(8px, 1vh, 12px) clamp(14px, 3.2vw, 38px) clamp(20px, 2.6vh, 28px);
     min-height: clamp(176px, 22.5vh, 218px);
     pointer-events: none;
 }
 
+/* LAYER 1 (z-index: 1 — BEHIND Beanstalk): Main Cloud Island Platform */
 .cloud-island-wrap {
     position: absolute;
     left: 0;
     right: 0;
     bottom: -8px;
     height: 124px;
-    z-index: 0;
+    z-index: 1;
     pointer-events: none;
 }
 .cloud-island-wrap.locked {
@@ -887,32 +889,84 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 .cloud-island-img.locked {
     filter: grayscale(0.75) brightness(0.92) drop-shadow(0 8px 12px rgba(15, 45, 85, 0.2));
 }
-/* Multi-Color Pastel Cloud Belly Rim (cycles cleanly across floors 1..5 -> infinite!) */
+/* Soft Pastel Cloud Belly Glow (feathered elliptical mask — zero rectangular bar!) */
 .cloud-belly-tint {
     position: absolute;
-    left: 2.5%;
-    right: 2.5%;
+    left: 4%;
+    right: 4%;
     bottom: 6px;
-    height: 26px;
-    border-radius: 999px;
-    opacity: 0.72;
+    height: 30px;
+    border-radius: 50%;
+    opacity: 0.56;
     z-index: 1;
     pointer-events: none;
-    filter: blur(5px);
+    filter: blur(8px);
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, black 12%, black 88%, transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0%, black 12%, black 88%, transparent 100%);
 }
+.cloud-theme-1 { --cloud-tint: #fde047; }
+.cloud-theme-2 { --cloud-tint: #f9a8d4; }
+.cloud-theme-3 { --cloud-tint: #67e8f9; }
+.cloud-theme-4 { --cloud-tint: #d8b4fe; }
+.cloud-theme-5 { --cloud-tint: #f9a8d4; }
 .cloud-theme-1 .cloud-belly-tint { background: linear-gradient(90deg, #fde047, #fbbf24, #fde047); }
 .cloud-theme-2 .cloud-belly-tint { background: linear-gradient(90deg, #f9a8d4, #f472b6, #f9a8d4); }
 .cloud-theme-3 .cloud-belly-tint { background: linear-gradient(90deg, #67e8f9, #34d399, #67e8f9); }
 .cloud-theme-4 .cloud-belly-tint { background: linear-gradient(90deg, #d8b4fe, #a78bfa, #d8b4fe); }
-.cloud-theme-5 .cloud-belly-tint { background: linear-gradient(90deg, #fb7185, #fde047, #4ade80, #38bdf8, #c084fc); opacity: 0.82; }
+.cloud-theme-5 .cloud-belly-tint { background: linear-gradient(90deg, #fb7185, #fde047, #4ade80, #38bdf8, #c084fc); opacity: 0.68; }
 .cloud-island-wrap.locked .cloud-belly-tint { display: none; }
+
+/* LAYER 3 (z-index: 5 — IN FRONT OF Beanstalk z:3): Fluffy Front Cloud Puff Collar + Soft AO Contact Shadow! */
+.cloud-collar {
+    position: absolute;
+    left: clamp(8px, 1.5vw, 24px);
+    bottom: -10px;
+    width: clamp(190px, 19.5vw, 242px);
+    height: 92px;
+    z-index: 5;
+    pointer-events: none;
+}
+.cloud-collar-puff {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: none;
+    -webkit-mask-image: radial-gradient(ellipse 88% 82% at 50% 62%, black 60%, transparent 100%);
+    mask-image: radial-gradient(ellipse 88% 82% at 50% 62%, black 60%, transparent 100%);
+    filter: drop-shadow(0 6px 8px rgba(15, 50, 95, 0.2));
+}
+/* Soft moss-green / sky-pastel Ambient Occlusion right where the Beanstalk emerges from the cloud core */
+.cloud-collar-ao-top {
+    position: absolute;
+    left: 22%;
+    right: 22%;
+    top: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at center, rgba(20, 83, 45, 0.34) 0%, rgba(56, 189, 248, 0.16) 55%, transparent 100%);
+    z-index: 2;
+    pointer-events: none;
+}
+.cloud-collar-ao-bottom {
+    position: absolute;
+    left: 26%;
+    right: 26%;
+    bottom: -6px;
+    height: 18px;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at center, rgba(15, 45, 30, 0.32) 0%, transparent 100%);
+    z-index: 0;
+    pointer-events: none;
+}
 
 /* Cute Cloud-Shaped Floor Number Badge tucked at bottom-right corner (ZingPlay authentic!) */
 .floor-cloud-badge {
     position: absolute;
     right: 10px;
     bottom: 6px;
-    z-index: 9;
+    z-index: var(--fl-z, 12);
     pointer-events: auto;
     min-width: 36px;
     height: 28px;
@@ -1061,7 +1115,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 
 .slots-row {
     position: relative;
-    z-index: 5;
+    z-index: var(--fl-z, 12);
     display: grid;
     grid-template-columns: repeat(6, 1fr);
     gap: 8px;
@@ -3440,12 +3494,16 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 .garden-column {
     padding-left: 0 !important;
 }
+/* LAYER 2 (z-index: 3 — SANDWICHED between Cloud Back z:1 and Front Cloud Collar z:5!) */
 .beanstalk-spine {
     left: clamp(18px, 2.5vw, 38px) !important;
     transform: none !important;
     width: clamp(160px, 16.5vw, 204px) !important;
-    z-index: 1 !important;
+    z-index: 3 !important;
     opacity: 0.99;
+}
+.beanstalk-base-piece {
+    margin-top: -28px;
 }
 .floors-container {
     position: relative;
@@ -3800,8 +3858,7 @@ body.battery-saver .bloom-fx-wrap {
     -webkit-overflow-scrolling: touch;
 }
 .cloud-floor {
-    content-visibility: auto;
-    contain-intrinsic-size: auto 215px;
+    contain: none;
 }
 .cloud-floor.offscreen-paused,
 .cloud-floor.offscreen-paused * {
@@ -3809,7 +3866,7 @@ body.battery-saver .bloom-fx-wrap {
 }
 .beanstalk-repeat-mid {
     width: 100%;
-    background-image: url('../assets/sprites/beanstalk_segment.png?v=202612261554');
+    background-image: url('../assets/sprites/beanstalk_segment.png?v=202612261606');
     background-repeat: repeat-y;
     background-size: 100% auto;
     background-position: top center;
@@ -4203,7 +4260,9 @@ body.battery-saver .bloom-fx-wrap {
         min-height: clamp(134px, 16vh, 158px);
     }
     .cloud-island-wrap { left: 0; right: 0; height: clamp(74px, 9vh, 90px); bottom: -4px; }
-    .cloud-belly-tint { height: 20px; bottom: 5px; }
+    .cloud-belly-tint { height: 18px; bottom: 4px; }
+    .cloud-collar { left: 0; bottom: -5px; width: clamp(76px, 20vw, 90px); height: 56px; }
+    .cloud-collar-ao-top { top: 14px; height: 14px; }
     .floor-cloud-badge { right: 4px; bottom: 3px; min-width: 26px; height: 22px; font-size: 11px; padding: 0 6px; border-width: 2px; }
     .floor-header { padding: 0 2px; gap: 4px; margin-bottom: 0; }
     .floor-badge { font-size: clamp(11px, 2.9vw, 12.5px); padding: 2px 9px; }
@@ -4271,7 +4330,7 @@ body.battery-saver .bloom-fx-wrap {
         filter: none !important;
     }
     .cloud-floor {
-        contain: layout style;
+        contain: none;
     }
     .visit-actions {
         display: grid;
