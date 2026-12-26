@@ -359,6 +359,113 @@ const CloudSync = {
         };
     },
 
+    // Auto-Sanitize Ghost Pots & Duplicate Slot IDs (keeps every valid pot/plant intact!)
+    sanitizeGardenSlots(rawSlots, floorsUnlocked = 2) {
+        const arr = Array.isArray(rawSlots)
+            ? rawSlots.filter(Boolean)
+            : Object.values(rawSlots || {}).filter(Boolean);
+        const validPots = (typeof window !== "undefined" && Array.isArray(window.Game?.state?.catalog?.pots))
+            ? new Set(window.Game.state.catalog.pots.map(p => p.code))
+            : null;
+        const validPlants = (typeof window !== "undefined" && Array.isArray(window.Game?.state?.catalog?.plants))
+            ? new Set(window.Game.state.catalog.plants.map(p => p.code))
+            : null;
+        const floors = Math.max(1, Number(floorsUnlocked || 2));
+        const byCoord = new Map();
+        const usedIds = new Set();
+        let maxId = 0;
+        let repairedCount = 0;
+        for (const s of arr) {
+            const n = Number(s?.id || 0);
+            if (n > maxId) maxId = n;
+        }
+        const nextId = () => (++maxId);
+
+        for (const raw of arr) {
+            if (!raw || typeof raw !== "object") { repairedCount++; continue; }
+            const fl = Number(raw.floor_index);
+            const sl = Number(raw.slot_index);
+            if (!Number.isInteger(fl) || fl < 0 || !Number.isInteger(sl) || sl < 0 || sl >= 6) {
+                repairedCount++;
+                continue;
+            }
+            const key = `${fl}:${sl}`;
+            const rawPotStr = (typeof raw.pot_code === "string") ? raw.pot_code.trim() : "";
+            const isValidPot = Boolean(rawPotStr) && (!validPots || validPots.has(rawPotStr));
+            if (raw.pot_code !== undefined && raw.pot_code !== null && !isValidPot) {
+                repairedCount++;
+            }
+            const potCode = isValidPot ? rawPotStr : null;
+            const rawPlantStr = (typeof raw.plant_code === "string") ? raw.plant_code.trim() : "";
+            const isValidPlant = Boolean(potCode && rawPlantStr) && (!validPlants || validPlants.has(rawPlantStr));
+            if (raw.plant_code !== undefined && raw.plant_code !== null && !isValidPlant) {
+                repairedCount++;
+            }
+            const plantCode = isValidPlant ? rawPlantStr : null;
+            let sid = Number(raw.id || 0);
+            if (!sid || usedIds.has(sid)) {
+                sid = nextId();
+                repairedCount++;
+            }
+            usedIds.add(sid);
+            const clean = {
+                ...raw,
+                id: sid,
+                floor_index: fl,
+                slot_index: sl,
+                pot_code: potCode,
+                pot_level: potCode ? Number(raw.pot_level || 0) : 0,
+                plant_code: plantCode,
+                planted_at: plantCode ? (raw.planted_at || null) : null,
+                grow_duration: plantCode ? (raw.grow_duration || null) : null,
+                watered: plantCode ? (raw.watered ? 1 : 0) : 0,
+                has_bug: plantCode ? (raw.has_bug ? 1 : 0) : 0,
+                bug_type: (plantCode && raw.has_bug) ? (raw.bug_type || null) : null,
+            };
+            if (!byCoord.has(key) || (clean.pot_code && !byCoord.get(key).pot_code)) {
+                if (byCoord.has(key)) repairedCount++;
+                byCoord.set(key, clean);
+            } else {
+                repairedCount++;
+            }
+        }
+
+        // Fill any missing slots across unlocked floors
+        const sampleUid = arr.find(x => x && x.user_id)?.user_id || 1;
+        for (let fl = 0; fl < floors; fl++) {
+            for (let sl = 0; sl < 6; sl++) {
+                const key = `${fl}:${sl}`;
+                if (!byCoord.has(key)) {
+                    const sid = nextId();
+                    usedIds.add(sid);
+                    byCoord.set(key, {
+                        id: sid, user_id: sampleUid, floor_index: fl, slot_index: sl,
+                        pot_code: null, pot_level: 0, plant_code: null, planted_at: null,
+                        grow_duration: null, watered: 0, has_bug: 0, bug_type: null
+                    });
+                    repairedCount++;
+                }
+            }
+        }
+        const cleaned = Array.from(byCoord.values()).sort((a, b) => (a.floor_index - b.floor_index) || (a.slot_index - b.slot_index));
+        return { slots: cleaned, repairedCount };
+    },
+
+    // Admin 1-click tool: scan & repair ghost pots + duplicate slot IDs directly on Firebase!
+    async repairGardenSlotsOnCloud(gid) {
+        if (!rtdb || !gid) throw new Error("Chưa kết nối Firebase!");
+        const cleanGid = String(gid).trim().toUpperCase();
+        const snap = await get(ref(rtdb, `gardens/${cleanGid}`));
+        if (!snap.exists()) throw new Error(`Không tìm thấy vườn #${cleanGid} trên Firebase!`);
+        const data = snap.val();
+        const { slots, repairedCount } = this.sanitizeGardenSlots(data.garden_slots, data.floors_unlocked || 2);
+        await update(ref(rtdb, `gardens/${cleanGid}`), {
+            garden_slots: slots,
+            updatedAt: Date.now()
+        });
+        return { gardenId: cleanGid, repairedCount, totalSlots: slots.length };
+    },
+
     // Safe Schema Migration: merge cloud data onto default schema without ever wiping existing progress!
     safeMergeCloudData(remote) {
         if (!remote || typeof remote !== "object") return null;
@@ -401,6 +508,7 @@ const CloudSync = {
                 });
             });
         }
+        const san = this.sanitizeGardenSlots(remote.garden_slots, remote.floors_unlocked || 2);
         return {
             level: 1,
             exp: 0,
@@ -413,7 +521,8 @@ const CloudSync = {
             ...remote,
             decor: mergedDecor,
             ownedPets,
-            garden_slots: Array.isArray(remote.garden_slots) ? remote.garden_slots.filter(Boolean) : Object.values(remote.garden_slots || {}).filter(Boolean),
+            garden_slots: san.slots,
+            _slotsRepaired: san.repairedCount,
             inventory: Array.isArray(remote.inventory) ? remote.inventory.filter(Boolean) : Object.values(remote.inventory || {}).filter(Boolean),
             user_machines: Array.isArray(remote.user_machines) ? remote.user_machines.filter(Boolean) : Object.values(remote.user_machines || {}).filter(Boolean),
         };

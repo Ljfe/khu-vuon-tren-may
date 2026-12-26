@@ -460,9 +460,21 @@ const LocalBackend = {
 
         // Garden actions
         if (method === 'POST' && path === '/api/garden/place-pot') {
-            const slot = db.garden_slots.find(s => s.id === Number(body.slot_id) && s.user_id === uid);
+            const hasCoords = body.floor_index !== undefined && body.floor_index !== null && body.slot_index !== undefined && body.slot_index !== null;
+            const slot = hasCoords
+                ? db.garden_slots.find(s => s.user_id === uid && Number(s.floor_index) === Number(body.floor_index) && Number(s.slot_index) === Number(body.slot_index))
+                : db.garden_slots.find(s => s.id === Number(body.slot_id) && s.user_id === uid);
             if (!slot) fail('Ô mây không tồn tại');
-            if (slot.pot_code) fail('Ô này đã có chậu rồi');
+            const validPotCodes = new Set((db.pots || []).map(p => p.code));
+            // Align check with UI render: only block if slot truly holds a valid renderable pot!
+            if (slot.pot_code && validPotCodes.has(slot.pot_code)) {
+                fail('Ô này đã có chậu rồi');
+            }
+            // Auto-clean any ghost/invalid pot residue before placing
+            if (slot.pot_code && !validPotCodes.has(slot.pot_code)) {
+                slot.pot_code = null; slot.pot_level = 0; slot.plant_code = null; slot.planted_at = null; slot.grow_duration = null; slot.watered = 0; slot.has_bug = 0; slot.bug_type = null;
+            }
+            if (!validPotCodes.has(body.pot_code)) fail('Loại chậu không hợp lệ');
             if (this._getInv(db, uid, 'pot', body.pot_code) <= 0) fail('Bạn không có chậu này trong kho');
             this._addInv(db, uid, 'pot', body.pot_code, -1);
             slot.pot_code = body.pot_code;
@@ -1021,10 +1033,66 @@ const LocalBackend = {
             user.warehouse_capacity = Math.max(40, Number(cdata.warehouse_capacity || 60));
             if (cdata.wheel_pot_code) user.wheel_pot_code = String(cdata.wheel_pot_code);
             if (Array.isArray(cdata.garden_slots) && cdata.garden_slots.length > 0) {
-                db.garden_slots = db.garden_slots.filter(s => s.user_id !== uid);
-                for (const s of cdata.garden_slots) {
-                    db.garden_slots.push({ ...s, user_id: uid });
+                const validPotCodes = new Set((db.pots || []).map(p => p.code));
+                const validPlantCodes = new Set((db.plants || []).map(p => p.code));
+                const slotsPerFloor = Number(db.config?.slots_per_floor || 6);
+                const floorsUnlocked = Math.max(1, Number(user.floors_unlocked || 2));
+                const otherSlots = db.garden_slots.filter(s => s.user_id !== uid);
+                // Advance nextId past all existing & incoming IDs so _id(db) NEVER collides!
+                let maxId = Number(db.nextId || 1);
+                for (const x of [...otherSlots, ...cdata.garden_slots, ...(db.users || []), ...(db.user_machines || [])]) {
+                    const n = Number(x?.id || 0);
+                    if (n > maxId) maxId = n;
                 }
+                db.nextId = maxId;
+
+                const usedIds = new Set(otherSlots.map(s => Number(s.id)));
+                const byCoord = new Map();
+                for (const raw of cdata.garden_slots) {
+                    if (!raw || typeof raw !== 'object') continue;
+                    const fl = Number(raw.floor_index);
+                    const sl = Number(raw.slot_index);
+                    if (!Number.isInteger(fl) || fl < 0 || !Number.isInteger(sl) || sl < 0 || sl >= slotsPerFloor) continue;
+                    const key = `${fl}:${sl}`;
+                    const rawPot = (typeof raw.pot_code === 'string' && validPotCodes.has(raw.pot_code.trim())) ? raw.pot_code.trim() : null;
+                    const rawPlant = (rawPot && typeof raw.plant_code === 'string' && validPlantCodes.has(raw.plant_code.trim())) ? raw.plant_code.trim() : null;
+                    let sid = Number(raw.id || 0);
+                    if (!sid || usedIds.has(sid)) sid = this._id(db);
+                    usedIds.add(sid);
+                    const clean = {
+                        ...raw,
+                        id: sid,
+                        user_id: uid,
+                        floor_index: fl,
+                        slot_index: sl,
+                        pot_code: rawPot,
+                        pot_level: rawPot ? Number(raw.pot_level || 0) : 0,
+                        plant_code: rawPlant,
+                        planted_at: rawPlant ? (raw.planted_at || null) : null,
+                        grow_duration: rawPlant ? (raw.grow_duration || null) : null,
+                        watered: rawPlant ? (raw.watered ? 1 : 0) : 0,
+                        has_bug: rawPlant ? (raw.has_bug ? 1 : 0) : 0,
+                        bug_type: (rawPlant && raw.has_bug) ? (raw.bug_type || null) : null,
+                    };
+                    if (!byCoord.has(key) || (clean.pot_code && !byCoord.get(key).pot_code)) {
+                        byCoord.set(key, clean);
+                    }
+                }
+                for (let fl = 0; fl < floorsUnlocked; fl++) {
+                    for (let sl = 0; sl < slotsPerFloor; sl++) {
+                        const key = `${fl}:${sl}`;
+                        if (!byCoord.has(key)) {
+                            const sid = this._id(db);
+                            usedIds.add(sid);
+                            byCoord.set(key, {
+                                id: sid, user_id: uid, floor_index: fl, slot_index: sl,
+                                pot_code: null, pot_level: 0, plant_code: null, planted_at: null,
+                                grow_duration: null, watered: 0, has_bug: 0, bug_type: null
+                            });
+                        }
+                    }
+                }
+                db.garden_slots = [...otherSlots, ...Array.from(byCoord.values())];
             }
             if (Array.isArray(cdata.inventory)) {
                 db.inventory = db.inventory.filter(i => i.user_id !== uid);
