@@ -47,20 +47,33 @@ const LocalBackend = {
                 if (def && Array.isArray(def.pots) && Array.isArray(db.pots)) {
                     const existing = new Map(db.pots.map(p => [p.code, p]));
                     let dirty = false;
+                    const needPriceNorm = !db._potsPriceNormV1;
                     for (const dp of def.pots) {
                         if (!existing.has(dp.code)) {
                             db.pots.push(JSON.parse(JSON.stringify(dp)));
                             dirty = true;
-                        } else if (dp.code.startsWith('zodiac_') || ['granite', 'agate', 'quartz', 'jade_emerald', 'diamond_pot'].includes(dp.code)) {
+                        } else {
                             const ep = existing.get(dp.code);
-                            if (ep.speed_bonus !== dp.speed_bonus || ep.gold_bonus !== dp.gold_bonus || ep.exp_bonus !== dp.exp_bonus) {
-                                ep.speed_bonus = dp.speed_bonus;
-                                ep.gold_bonus = dp.gold_bonus;
-                                ep.exp_bonus = dp.exp_bonus;
-                                ep.description = dp.description;
+                            if (dp.code.startsWith('zodiac_') || ['granite', 'agate', 'quartz', 'jade_emerald', 'diamond_pot'].includes(dp.code)) {
+                                if (ep.speed_bonus !== dp.speed_bonus || ep.gold_bonus !== dp.gold_bonus || ep.exp_bonus !== dp.exp_bonus) {
+                                    ep.speed_bonus = dp.speed_bonus;
+                                    ep.gold_bonus = dp.gold_bonus;
+                                    ep.exp_bonus = dp.exp_bonus;
+                                    ep.description = dp.description;
+                                    dirty = true;
+                                }
+                            }
+                            // One-time standardized pot pricing migration (80..2000 Gold + Leo/Sagittarius Diamonds)
+                            if (needPriceNorm) {
+                                ep.price_gold = dp.price_gold;
+                                ep.price_diamonds = dp.price_diamonds;
                                 dirty = true;
                             }
                         }
+                    }
+                    if (needPriceNorm) {
+                        db._potsPriceNormV1 = true;
+                        dirty = true;
                     }
                     if (Array.isArray(def.plants) && Array.isArray(db.plants)) {
                         const exPl = new Map(db.plants.map(p => [p.code, p]));

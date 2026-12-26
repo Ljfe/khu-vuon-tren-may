@@ -49,7 +49,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 .auth-screen {
     position: fixed;
     inset: 0;
-    background: url('../assets/login_banner.jpg?v=202612261503') center/cover no-repeat;
+    background: url('../assets/login_banner.jpg?v=202612261509') center/cover no-repeat;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -326,7 +326,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     inset: 0;
     width: 100vw;
     height: 100vh;
-    background: url('../assets/sky_bg.png?v=202612261503') center/cover no-repeat;
+    background: url('../assets/sky_bg.png?v=202612261509') center/cover no-repeat;
     z-index: 0;
     overflow: hidden;
 }
@@ -1150,6 +1150,16 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 .rank-card-3 {
     border-color: #d97706 !important;
     background: linear-gradient(180deg, #fff7ed, #ffedd5) !important;
+}
+.item-card.pot-diamond-vip {
+    border-color: #8b5cf6 !important;
+    background: linear-gradient(180deg, #faf5ff 0%, #ede9fe 100%) !important;
+    box-shadow: 0 5px 14px rgba(124, 58, 237, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+.tag-diamond-vip {
+    background: linear-gradient(180deg, #a78bfa, #7c3aed);
+    color: #fff;
+    border: 1px solid #ddd6fe;
 }
 .rank-medal {
     width: 40px;
@@ -3665,7 +3675,7 @@ body.battery-saver .bloom-fx-wrap {
 }
 .beanstalk-repeat-mid {
     width: 100%;
-    background-image: url('../assets/sprites/beanstalk_segment.png?v=202612261503');
+    background-image: url('../assets/sprites/beanstalk_segment.png?v=202612261509');
     background-repeat: repeat-y;
     background-size: 100% auto;
     background-position: top center;
