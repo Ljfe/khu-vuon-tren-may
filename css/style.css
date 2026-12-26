@@ -49,7 +49,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 .auth-screen {
     position: fixed;
     inset: 0;
-    background: url('../assets/login_banner.jpg?v=202612261153') center/cover no-repeat;
+    background: url('../assets/login_banner.jpg?v=202612261201') center/cover no-repeat;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -326,7 +326,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     inset: 0;
     width: 100vw;
     height: 100vh;
-    background: url('../assets/sky_bg.png?v=202612261153') center/cover no-repeat;
+    background: url('../assets/sky_bg.png?v=202612261201') center/cover no-repeat;
     z-index: 0;
     overflow: hidden;
 }
@@ -2878,15 +2878,63 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     height: 100%;
     object-fit: contain;
     pointer-events: none;
-    animation: petFootstepHop 0.4s ease-in-out infinite;
+    transform-origin: 50% 90%;
     will-change: transform;
 }
+/* Upright Name Tag sits OUTSIDE .pet-sprite-flip so text NEVER mirrors when turning! */
+.pet-name-tag {
+    position: absolute;
+    top: -15px;
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(120, 53, 15, 0.82);
+    border: 1px solid #fde68a;
+    color: #fffbeb;
+    font-family: var(--font-display);
+    font-size: 9.5px;
+    font-weight: 900;
+    line-height: 1.25;
+    pointer-events: none;
+    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.55);
+}
+
+/* Species-Specific Procedural GPU Locomotion (Walking State) */
+/* 1. Quadruped / Bouncy Trot (Chuột, Trâu, Hổ, Mèo, Ngựa, Dê, Khỉ, Chó, Heo) */
+.cloud-pet-lane[data-state="walking"][data-gait="trot"] .pet-sprite {
+    animation: petTrot 0.52s ease-in-out infinite;
+}
+/* 2. Sinusoidal Slither (Rắn) */
+.cloud-pet-lane[data-state="walking"][data-gait="slither"] .pet-sprite {
+    animation: petSlither 0.85s ease-in-out infinite;
+}
+/* 3. Aerial Hovering Flight (Rồng) */
+.cloud-pet-lane[data-state="walking"][data-gait="fly"] .pet-sprite {
+    animation: petFly 1.25s ease-in-out infinite;
+}
+/* 4. Quick Cheerful Hops + Head Nod (Gà) */
+.cloud-pet-lane[data-state="walking"][data-gait="hop"] .pet-sprite {
+    animation: petHop 0.4s ease-in-out infinite;
+}
+
+/* Relaxed Idle State: Pause horizontal walk & switch to gentle breathe + tail wiggle! */
+.cloud-pet-lane[data-state="idle"] .pet-mover,
+.cloud-pet-lane[data-state="idle"] .pet-sprite-flip {
+    animation-play-state: paused !important;
+}
+.cloud-pet-lane[data-state="idle"] .pet-sprite {
+    animation: petBreathe 2.2s ease-in-out infinite !important;
+}
+
+/* Joyful Happy Jump + Wiggle when tapped! */
 .pet-actor.pet-happy-jump .pet-sprite {
-    animation: petHappyJump 0.65s cubic-bezier(0.2, 1.5, 0.4, 1) !important;
+    animation: petHappyJump 0.68s cubic-bezier(0.2, 1.5, 0.4, 1) !important;
 }
 .pet-speech-bubble {
     position: absolute;
-    bottom: 52px;
+    bottom: 62px;
     left: 50%;
     transform: translateX(-50%);
     width: max-content;
@@ -2926,15 +2974,40 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     0%, 49.99%  { transform: scaleX(-1); }
     50%, 100%   { transform: scaleX(1); }
 }
-@keyframes petFootstepHop {
-    0%, 100% { transform: translate3d(0, 0, 0); }
-    50%      { transform: translate3d(0, -4px, 0); }
+@keyframes petTrot {
+    0%   { transform: translate3d(0, 0, 0) rotate(-5deg) scale(1.03, 0.96); }
+    25%  { transform: translate3d(0, -5px, 0) rotate(0deg) scale(0.98, 1.04); }
+    50%  { transform: translate3d(0, 0, 0) rotate(6deg) scale(1.03, 0.96); }
+    75%  { transform: translate3d(0, -5px, 0) rotate(0deg) scale(0.98, 1.04); }
+    100% { transform: translate3d(0, 0, 0) rotate(-5deg) scale(1.03, 0.96); }
+}
+@keyframes petSlither {
+    0%   { transform: translate3d(0, 0, 0) rotate(-5deg) scale(1.07, 0.94); }
+    50%  { transform: translate3d(0, -2px, 0) rotate(5deg) scale(0.94, 1.05); }
+    100% { transform: translate3d(0, 0, 0) rotate(-5deg) scale(1.07, 0.94); }
+}
+@keyframes petFly {
+    0%   { transform: translate3d(0, -14px, 0) rotate(-5deg) scale(1.02); }
+    50%  { transform: translate3d(0, -4px, 0) rotate(4deg) scale(0.98); }
+    100% { transform: translate3d(0, -14px, 0) rotate(-5deg) scale(1.02); }
+}
+@keyframes petHop {
+    0%   { transform: translate3d(0, 0, 0) rotate(0deg) scale(1.05, 0.93); }
+    45%  { transform: translate3d(0, -7px, 0) rotate(6deg) scale(0.96, 1.06); }
+    80%  { transform: translate3d(0, 0, 0) rotate(-4deg) scale(1.03, 0.96); }
+    100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1.05, 0.93); }
+}
+@keyframes petBreathe {
+    0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1, 1); }
+    35%      { transform: translate3d(0, 0, 0) rotate(-2deg) scale(1.02, 1.04); }
+    65%      { transform: translate3d(0, 0, 0) rotate(3deg) scale(0.99, 1.02); }
 }
 @keyframes petHappyJump {
-    0%   { transform: translate3d(0, 0, 0) scale(1); }
-    35%  { transform: translate3d(0, -18px, 0) scale(1.18); }
-    70%  { transform: translate3d(0, -6px, 0) scale(1.06); }
-    100% { transform: translate3d(0, 0, 0) scale(1); }
+    0%   { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+    28%  { transform: translate3d(0, -18px, 0) rotate(-10deg) scale(1.16); }
+    58%  { transform: translate3d(0, -10px, 0) rotate(10deg) scale(1.1); }
+    80%  { transform: translate3d(0, -3px, 0) rotate(-4deg) scale(1.03); }
+    100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
 }
 @media (max-width: 600px) {
     .cloud-pet-lane {
@@ -3519,7 +3592,7 @@ body.battery-saver .bloom-fx-wrap {
 }
 .beanstalk-repeat-mid {
     width: 100%;
-    background-image: url('../assets/sprites/beanstalk_segment.png?v=202612261153');
+    background-image: url('../assets/sprites/beanstalk_segment.png?v=202612261201');
     background-repeat: repeat-y;
     background-size: 100% auto;
     background-position: top center;
