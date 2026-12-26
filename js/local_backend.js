@@ -340,6 +340,13 @@ const LocalBackend = {
         if (user) user.bug_cooldown_until = now + 35;
     },
 
+    _pickWheelPot(db, excludeCode = '') {
+        const rare = (db.pots || []).filter(p => !['common', 'basic'].includes(p.tier) && p.code !== excludeCode);
+        const pool = rare.length > 0 ? rare : (db.pots || []).filter(p => p.code !== excludeCode);
+        if (!pool.length) return 'cloud_blue';
+        return pool[Math.floor(Math.random() * pool.length)].code;
+    },
+
     _serializeUser(u, cfg = null) {
         return {
             id: u.id, username: u.username, display_name: u.display_name, role: u.role, is_banned: !!u.is_banned,
@@ -351,11 +358,13 @@ const LocalBackend = {
             last_airship_at: u.last_airship_at || 0,
             total_harvests: u.total_harvests || 0, total_bugs_caught: u.total_bugs_caught || 0,
             total_orders_done: u.total_orders_done || 0, total_crafts: u.total_crafts || 0,
+            wheel_pot_code: u.wheel_pot_code || '',
         };
     },
 
     _state(db, user, allowBugSpawn = false) {
         const uid = user.id;
+        if (!user.wheel_pot_code) user.wheel_pot_code = this._pickWheelPot(db);
         this._ensureQuests(db, uid);
         this._ensureOrders(db, user);
         for (const s of db.garden_slots) {
@@ -846,17 +855,39 @@ const LocalBackend = {
             q.claimed = 1; user.gold += q.reward_gold; user.diamonds += q.reward_diamonds;
             return { ok: true, message: `Nhận thưởng nhiệm vụ: +${q.reward_gold}🪙 & +${q.reward_diamonds}💎!`, state: this._state(db, user) };
         }
+        if (method === 'POST' && path === '/api/wheel/reroll') {
+            const rerollCost = Number(cfg.wheel_reroll_cost_gold || 1000);
+            if (user.gold < rerollCost) fail(`Cần ${rerollCost.toLocaleString('vi-VN')} Vàng để đổi Chậu Ô 8!`);
+            user.gold -= rerollCost;
+            const newCode = this._pickWheelPot(db, user.wheel_pot_code || '');
+            user.wheel_pot_code = newCode;
+            const potObj = db.pots.find(p => p.code === newCode);
+            const potName = potObj ? potObj.name : newCode;
+            return {
+                ok: true,
+                new_pot_code: newCode,
+                new_pot_name: potName,
+                message: `🔄 Đã đổi giải Đặc Biệt Ô 8 thành ${potName}!`,
+                state: this._state(db, user),
+            };
+        }
         if (method === 'POST' && path === '/api/wheel/spin') {
             const cost = Number(cfg.wheel_spin_cost_gold || 200);
             if (user.gold < cost) fail(`Cần ${cost} Vàng`);
             user.gold -= cost;
+            if (!user.wheel_pot_code) user.wheel_pot_code = this._pickWheelPot(db);
+            const slot8Code = user.wheel_pot_code;
+            const slot8Pot = db.pots.find(p => p.code === slot8Code);
+            const slot8Name = slot8Pot ? slot8Pot.name : 'Chậu Quý Hiếm';
             const prizes = [
-                ['gold', 150, '150 Vàng'], ['gold', 450, '450 Vàng'], ['gold', 900, '900 Vàng Lớn!'],
-                ['diamonds', 4, '4 Kim Cương'], ['diamonds', 10, '10 Kim Cương VIP!'],
-                ['special:fertilizer', 3, '3 Phân Bón Thần Kỳ'], ['special:upgrade_stone', 2, '2 Đá Sao Nâng Cấp'],
-                ['pot:cloud_blue', 1, 'Chậu Mây Xanh Quý!'],
+                ['gold', 150, '150 Vàng', 25], ['gold', 450, '450 Vàng', 20], ['gold', 900, '900 Vàng Lớn!', 10],
+                ['diamonds', 4, '4 Kim Cương', 12], ['diamonds', 10, '10 Kim Cương VIP!', 5],
+                ['special:fertilizer', 3, '3 Phân Bón Thần Kỳ', 13], ['special:upgrade_stone', 2, '2 Đá Sao Nâng Cấp', 10],
+                [`pot:${slot8Code}`, 1, `🌟 GIẢI ĐẶC BIỆT: ${slot8Name}!`, 5],
             ];
-            const idx = Math.floor(Math.random() * prizes.length);
+            const totalW = prizes.reduce((a, p) => a + p[3], 0);
+            let r = Math.random() * totalW, idx = 0;
+            for (let i = 0; i < prizes.length; i++) { r -= prizes[i][3]; if (r <= 0) { idx = i; break; } }
             const [pt, amt, label] = prizes[idx];
             if (pt === 'gold') user.gold += amt;
             else if (pt === 'diamonds') user.diamonds += amt;
@@ -898,6 +929,7 @@ const LocalBackend = {
             user.reputation = Math.max(0, Number(cdata.reputation || 0));
             user.floors_unlocked = Math.max(1, Number(cdata.floors_unlocked || 2));
             user.warehouse_capacity = Math.max(40, Number(cdata.warehouse_capacity || 60));
+            if (cdata.wheel_pot_code) user.wheel_pot_code = String(cdata.wheel_pot_code);
             if (Array.isArray(cdata.garden_slots) && cdata.garden_slots.length > 0) {
                 db.garden_slots = db.garden_slots.filter(s => s.user_id !== uid);
                 for (const s of cdata.garden_slots) {

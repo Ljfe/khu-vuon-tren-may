@@ -53,7 +53,53 @@ const CloudSync = {
     _isApplyingRemote: false,
     _initialSyncDone: false,
     _lastPushedAt: 0,
+    _lastAppliedRemoteAt: 0,
     _bugGuardUntil: 0,
+
+    getLastSyncAt(gid) {
+        if (!gid) return 0;
+        return Number(localStorage.getItem(`kvtm_last_cloud_sync_${gid}`) || 0);
+    },
+
+    setLastSyncAt(gid, ts) {
+        if (!gid || !ts) return;
+        const n = Number(ts) || 0;
+        if (n > 0) localStorage.setItem(`kvtm_last_cloud_sync_${gid}`, String(n));
+    },
+
+    // Always resolve the canonical Firebase Garden ID for a username across PC & iPhone!
+    async resolveGardenIdForAccount(username = "") {
+        const uNorm = String(username || "").trim().toLowerCase();
+        if (!uNorm) return this.getOrCreateGardenId("");
+        if (uNorm === "admin") return this.getOrCreateGardenId("admin");
+        if (rtdb) {
+            try {
+                // 1. Authoritative /accounts/<username> binding
+                const accSnap = await get(ref(rtdb, `accounts/${uNorm}`));
+                if (accSnap.exists()) {
+                    const acc = accSnap.val();
+                    if (acc && acc.gardenId && String(acc.gardenId).length === 6) {
+                        return this.setGardenId(acc.gardenId, uNorm);
+                    }
+                }
+                // 2. Fallback: search /garden_index for existing garden owned by this username (newest updatedAt)
+                const idxSnap = await get(ref(rtdb, "garden_index"));
+                if (idxSnap.exists()) {
+                    const raw = idxSnap.val() || {};
+                    const matches = Object.values(raw).filter(
+                        g => g && String(g.username || "").trim().toLowerCase() === uNorm && g.gardenId
+                    );
+                    if (matches.length > 0) {
+                        matches.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+                        return this.setGardenId(matches[0].gardenId, uNorm);
+                    }
+                }
+            } catch (e) {
+                console.warn("resolveGardenIdForAccount warn:", e);
+            }
+        }
+        return this.getOrCreateGardenId(uNorm);
+    },
 
     getOrCreateGardenId(username = "") {
         const uNorm = String(username || "").trim().toLowerCase();
@@ -108,6 +154,7 @@ const CloudSync = {
             reputation: u.reputation || 0,
             floors_unlocked: u.floors_unlocked || 2,
             warehouse_capacity: u.warehouse_capacity || 60,
+            wheel_pot_code: u.wheel_pot_code || "",
             garden_slots: slots,
             inventory: state.inventory || [],
             user_machines: state.user_machines || [],
@@ -143,10 +190,13 @@ const CloudSync = {
 
     async pushNow(state) {
         if (!rtdb || !state || !state.user) return false;
+        clearTimeout(this._pushTimer);
+        this._pushTimer = null;
         const snap = this.buildSnapshot(state);
         if (!snap) return false;
         try {
             this._lastPushedAt = snap.updatedAt;
+            this.setLastSyncAt(snap.gardenId, snap.updatedAt);
             const gRef = ref(rtdb, `gardens/${snap.gardenId}`);
             // Atomic multi-path update: full garden + lightweight summary index for Friends/Leaderboard!
             await Promise.all([
@@ -157,6 +207,15 @@ const CloudSync = {
         } catch (e) {
             console.warn("Firebase push failed:", e);
             return false;
+        }
+    },
+
+    // Immediately flush pending debounced push (e.g. when user switches apps or locks phone)
+    async flushPendingPush(state) {
+        if (this._pushTimer && state && state.user && this._initialSyncDone && !this._isApplyingRemote) {
+            clearTimeout(this._pushTimer);
+            this._pushTimer = null;
+            await this.pushNow(state);
         }
     },
 
