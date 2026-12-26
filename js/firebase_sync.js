@@ -745,8 +745,9 @@ const CloudSync = {
             const petInfo = (typeof window !== "undefined" && Array.isArray(window.DECOR_CATALOG))
                 ? window.DECOR_CATALOG.find(d => d.code === guardPetCode)
                 : null;
-            const petName = petInfo ? petInfo.name : "Thú Cưng Giữ Nhà";
-            const petSound = petInfo ? (petInfo.soundText || "gâu gâu") : "gâu gâu";
+            const customPet = data.decor?.petCustom?.[guardPetCode];
+            const petName = (customPet && customPet.customName) ? customPet.customName : (petInfo ? petInfo.name : "Thú Cưng");
+            const petSound = (customPet && customPet.customSound) ? customPet.customSound : (petInfo ? (petInfo.soundText || "gâu gâu") : "gâu gâu");
             this.incStealsUsedToday(gid);
             logs.push({
                 fromId: this.gardenId,
@@ -1254,7 +1255,7 @@ const CloudSync = {
     },
 
     // Admin: Grant any item (pot/crop/product/special) or currency (gold/diamonds) directly to a player's Firebase garden + send gift notification!
-    async adminGrantGift(gardenId, itemType, itemCode, quantity, itemLabel = "") {
+    async adminGrantGift(gardenId, itemType, itemCode, quantity, itemLabel = "", petMeta = null) {
         if (!rtdb || !gardenId) throw new Error("Chưa kết nối Firebase hoặc thiếu Mã Vườn");
         const gid = String(gardenId).trim().toUpperCase();
         const qty = Math.max(1, Number(quantity || 1));
@@ -1264,11 +1265,13 @@ const CloudSync = {
         const data = snap.val();
         const nowMs = Date.now();
         const logs = Array.isArray(data.visitLog) ? data.visitLog.slice(-9) : [];
-        const label = itemLabel || itemCode;
+        const label = (petMeta && petMeta.customName) ? `${petMeta.customName} ("${petMeta.customSound || ''}")` : (itemLabel || itemCode);
         logs.push({
             fromId: "ADMIN",
             fromName: "👑 Quản Trị Viên",
-            action: `đã gửi tặng bạn x${qty.toLocaleString()} ${label}! 🎁`,
+            action: (itemType === "pet")
+                ? `đã gửi tặng bạn thú cưng LIMITED ${label}! 🐾🎁`
+                : `đã gửi tặng bạn x${qty.toLocaleString()} ${label}! 🎁`,
             at: nowMs
         });
 
@@ -1284,11 +1287,21 @@ const CloudSync = {
             return { ok: true, gold: newGold, diamonds: newDiamonds };
         }
 
-        if (itemType === "decor") {
+        if (itemType === "decor" || itemType === "pet") {
             const decor = data.decor && typeof data.decor === "object"
-                ? { owned: Array.isArray(data.decor.owned) ? [...data.decor.owned] : [], floors: { ...(data.decor.floors || {}) } }
-                : { owned: [], floors: {} };
+                ? {
+                    owned: Array.isArray(data.decor.owned) ? [...data.decor.owned] : [],
+                    floors: { ...(data.decor.floors || {}) },
+                    petCustom: { ...(data.decor.petCustom || {}) }
+                }
+                : { owned: [], floors: {}, petCustom: {} };
             if (!decor.owned.includes(itemCode)) decor.owned.push(itemCode);
+            if (itemType === "pet" && petMeta && (petMeta.customName || petMeta.customSound)) {
+                decor.petCustom[itemCode] = {
+                    customName: String(petMeta.customName || "").trim(),
+                    customSound: String(petMeta.customSound || "").trim()
+                };
+            }
             const patch = { decor, visitLog: logs, updatedAt: nowMs };
             await update(gRef, patch);
             if (this._gardenCache[gid]) Object.assign(this._gardenCache[gid], patch);

@@ -2,21 +2,21 @@
 const Sprites = {
     // 2.5D Hand-Painted Fairytale Cloud Island Platform
     cloudIsland(floorNum, isLocked = false) {
-        return `<img src="assets/sprites/cloud_island.png?v=202612261029" alt="Tầng Mây ${floorNum}" class="cloud-island-img ${isLocked ? 'locked' : ''}" draggable="false" />`;
+        return `<img src="assets/sprites/cloud_island.png?v=202612261044" alt="Tầng Mây ${floorNum}" class="cloud-island-img ${isLocked ? 'locked' : ''}" draggable="false" />`;
     },
 
     // 2.5D Hand-Painted Seamless Infinite Beanstalk (Top + CSS repeat-y Middle + Base = only 3 DOM nodes even at 100 floors!)
     beanstalkStack(midHeightPx = 600) {
         const h = Math.max(120, Math.round(midHeightPx));
         return `
-            <img src="assets/sprites/beanstalk_top.png?v=202612261029" alt="" class="beanstalk-piece beanstalk-top-piece" draggable="false" />
+            <img src="assets/sprites/beanstalk_top.png?v=202612261044" alt="" class="beanstalk-piece beanstalk-top-piece" draggable="false" />
             <div class="beanstalk-piece beanstalk-repeat-mid" style="height:${h}px;"></div>
-            <img src="assets/sprites/beanstalk_base.png?v=202612261029" alt="" class="beanstalk-piece beanstalk-base-piece" draggable="false" />`;
+            <img src="assets/sprites/beanstalk_base.png?v=202612261044" alt="" class="beanstalk-piece beanstalk-base-piece" draggable="false" />`;
     },
 
     // 2.5D Hand-Painted Floating Royal Airship
     floatingAirship() {
-        return `<img src="assets/sprites/airship_balloon.png?v=202612261029" alt="Khinh Khí Cầu Hoàng Gia" class="floating-airship-img" draggable="false" />`;
+        return `<img src="assets/sprites/airship_balloon.png?v=202612261044" alt="Khinh Khí Cầu Hoàng Gia" class="floating-airship-img" draggable="false" />`;
     },
 
     getPotElement(potObj) {
@@ -63,58 +63,52 @@ const Sprites = {
     },
 
     renderElementalSVG(elemKey) {
+        // Strictly capped at max 3 particles per pot for zero CPU bloat!
         if (elemKey === 'lightning') {
             return `
             <g class="fx-lightning-bolts">
-                <polyline points="16,12 10,28 17,30 12,48" fill="none" stroke="#fef08a" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
-                <polyline points="16,12 10,28 17,30 12,48" fill="none" stroke="#ffffff" stroke-width="1" stroke-linejoin="round"/>
-                <polyline points="84,14 90,30 83,32 88,50" fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
-                <polyline points="84,14 90,30 83,32 88,50" fill="none" stroke="#ffffff" stroke-width="1" stroke-linejoin="round"/>
+                <polyline points="16,12 10,28 17,30 12,48" fill="none" stroke="#fef08a" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+                <polyline points="84,14 90,30 83,32 88,50" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
             </g>`;
         }
         if (elemKey === 'fire') {
             return `
             <g class="fx-fire-flames">
-                <circle class="fx-ember" cx="14" cy="36" r="3" fill="#fb923c"/>
-                <circle class="fx-ember" cx="20" cy="18" r="2.2" fill="#fef08a"/>
-                <circle class="fx-ember" cx="84" cy="32" r="3" fill="#f97316"/>
-                <circle class="fx-ember" cx="78" cy="16" r="2.2" fill="#fde047"/>
+                <circle class="fx-ember" cx="14" cy="36" r="2.8" fill="#fb923c"/>
+                <circle class="fx-ember" cx="84" cy="32" r="2.8" fill="#f97316"/>
                 <circle class="fx-ember" cx="50" cy="8" r="2.4" fill="#fef08a"/>
             </g>`;
         }
         if (elemKey === 'ice') {
             return `
             <g class="pot-snow-particles">
-                <text x="8" y="24" font-size="12" fill="#ffffff">❄</text>
+                <text x="8" y="24" font-size="11" fill="#ffffff">❄</text>
                 <text x="80" y="20" font-size="11" fill="#e0f2fe">❄</text>
-                <text x="14" y="66" font-size="9" fill="#bae6fd">✦</text>
-                <text x="82" y="62" font-size="10" fill="#ffffff">❄</text>
+                <text x="82" y="62" font-size="10" fill="#bae6fd">✦</text>
             </g>`;
         }
         if (elemKey === 'water') {
             return `
             <g class="fx-water-bubbles">
-                <circle cx="14" cy="54" r="4.5" fill="rgba(186,230,253,0.75)" stroke="#ffffff" stroke-width="1.2"/>
-                <circle cx="86" cy="46" r="4" fill="rgba(125,211,252,0.75)" stroke="#ffffff" stroke-width="1.2"/>
-                <circle cx="18" cy="24" r="2.8" fill="rgba(224,242,254,0.88)" stroke="#38bdf8" stroke-width="1"/>
-                <circle cx="82" cy="20" r="3" fill="rgba(224,242,254,0.88)" stroke="#38bdf8" stroke-width="1"/>
+                <circle cx="14" cy="54" r="4" fill="rgba(186,230,253,0.75)" stroke="#ffffff" stroke-width="1.1"/>
+                <circle cx="86" cy="46" r="3.6" fill="rgba(125,211,252,0.75)" stroke="#ffffff" stroke-width="1.1"/>
+                <circle cx="82" cy="20" r="2.8" fill="rgba(224,242,254,0.88)" stroke="#38bdf8" stroke-width="1"/>
             </g>`;
         }
         if (elemKey === 'wind') {
             return `
             <g class="fx-wind-swirl">
-                <ellipse cx="14" cy="26" rx="4.2" ry="2" transform="rotate(-30 14 26)" fill="#4ade80"/>
-                <ellipse cx="86" cy="46" rx="4.2" ry="2" transform="rotate(25 86 46)" fill="#86efac"/>
+                <ellipse cx="14" cy="26" rx="4" ry="2" transform="rotate(-30 14 26)" fill="#4ade80"/>
+                <ellipse cx="86" cy="46" rx="4" ry="2" transform="rotate(25 86 46)" fill="#86efac"/>
                 <text x="80" y="20" font-size="10" fill="#a7f3d0">✦</text>
             </g>`;
         }
         if (elemKey === 'dark') {
             return `
             <g class="pot-spooky-wisps">
-                <circle cx="14" cy="26" r="3.2" fill="#e879f9"/>
-                <circle cx="86" cy="24" r="3.2" fill="#fb923c"/>
-                <text x="10" y="62" font-size="10" fill="#c084fc">✦</text>
-                <text x="82" y="60" font-size="10" fill="#e879f9">✧</text>
+                <circle cx="14" cy="26" r="3" fill="#e879f9"/>
+                <circle cx="86" cy="24" r="3" fill="#fb923c"/>
+                <text x="82" y="60" font-size="10" fill="#c084fc">✦</text>
             </g>`;
         }
         if (elemKey === 'hearts') {
@@ -205,7 +199,7 @@ const Sprites = {
 
         return `
         <div class="${fxClass}" style="width:${size}px;height:${Math.round(size * 0.92)}px;">
-            <img src="assets/${dir}/${asset.src}?v=202612261029" alt="${potObj?.name || 'Chậu'}"
+            <img src="assets/${dir}/${asset.src}?v=202612261044" alt="${potObj?.name || 'Chậu'}"
                  class="sprite-pot-img"
                  style="${asset.filter ? `filter:${asset.filter};` : ''}"
                  loading="lazy" decoding="async" draggable="false" />
@@ -283,7 +277,7 @@ const Sprites = {
             const scales = [0.62, 0.74];
             const sways = ['', 'sway-slow'];
             const dim = Math.round(size * scales[stage]);
-            return `<div class="plant-stage-wrap ${sways[stage]}" style="width:${dim}px;height:${dim}px;"><img src="assets/plants/${sharedFile}?v=202612261029" alt="${plantObj?.name || 'Cây'}" class="sprite-plant-img" loading="lazy" decoding="async" draggable="false" /></div>`;
+            return `<div class="plant-stage-wrap ${sways[stage]}" style="width:${dim}px;height:${dim}px;"><img src="assets/plants/${sharedFile}?v=202612261044" alt="${plantObj?.name || 'Cây'}" class="sprite-plant-img" loading="lazy" decoding="async" draggable="false" /></div>`;
         }
 
         // Stage 3 (stage=2): Budding / Unripe fruit
@@ -291,7 +285,7 @@ const Sprites = {
             const dir = hasNew34 ? 'plants' : 'sprites';
             const src = hasNew34 ? `${code}_3.png` : (hasDedicatedStages ? `${code}_3.png` : 'stage_2.png');
             const dim = Math.round(size * 0.88);
-            return `<div class="plant-stage-wrap sway-med" style="width:${dim}px;height:${dim}px;"><img src="assets/${dir}/${src}?v=202612261029" alt="${plantObj?.name || 'Cây'}" class="sprite-plant-img" loading="lazy" decoding="async" draggable="false" /></div>`;
+            return `<div class="plant-stage-wrap sway-med" style="width:${dim}px;height:${dim}px;"><img src="assets/${dir}/${src}?v=202612261044" alt="${plantObj?.name || 'Cây'}" class="sprite-plant-img" loading="lazy" decoding="async" draggable="false" /></div>`;
         }
 
         // Stage 4 (stage>=3 — Nở rộ / Chín mọng): 2.5D Hand-Painted Sprite + Effects!
@@ -309,7 +303,7 @@ const Sprites = {
         const isFrost = code === 'snowdrop' || code === 'blue_rose' || code === 'snow_lotus' || code === 'crystal_flower';
         return `
         <div class="bloom-fx-wrap ${isLegend ? 'bloom-legend' : ''} ${isFrost ? 'bloom-frost' : ''}" style="width:${size}px;height:${size}px;">
-            <img src="assets/${dir}/${asset.src}?v=202612261029" alt="${plantObj?.name || 'Hoa'}"
+            <img src="assets/${dir}/${asset.src}?v=202612261044" alt="${plantObj?.name || 'Hoa'}"
                  class="sprite-plant-img sway-bloom"
                  style="${asset.filter ? `filter:${asset.filter};` : ''}"
                  loading="lazy" decoding="async" draggable="false" />
@@ -329,7 +323,7 @@ const Sprites = {
         const src = isBeetle ? 'bug_beetle.png' : 'bug_caterpillar.png';
         return `
         <div class="bug-sprite-wrap" style="width:${size}px;height:${size}px;">
-            <img src="assets/sprites/${src}?v=202612261029" alt="Sâu Bọ" class="bug-sprite-img" draggable="false" />
+            <img src="assets/sprites/${src}?v=202612261044" alt="Sâu Bọ" class="bug-sprite-img" draggable="false" />
             <span class="bug-alert-dot">!</span>
         </div>`;
     },
@@ -367,7 +361,7 @@ const Sprites = {
         };
         const p = palettes[avatarCode] || palettes.red_riding;
         if (avatarCode === 'airship') {
-            return `<img src="assets/sprites/airship_balloon.png?v=202612261029" width="${size}" height="${size}" style="object-fit:contain;" alt="Khinh Khí Cầu" />`;
+            return `<img src="assets/sprites/airship_balloon.png?v=202612261044" width="${size}" height="${size}" style="object-fit:contain;" alt="Khinh Khí Cầu" />`;
         }
         return `
         <svg viewBox="0 0 64 64" width="${size}" height="${size}">
@@ -405,10 +399,10 @@ const Sprites = {
             return `<svg viewBox="0 0 64 64" width="${size}" height="${size}"><rect x="16" y="18" width="32" height="36" rx="8" fill="#4ade80" stroke="#14532d" stroke-width="2.5"/><path d="M22 18 L26 10 L38 10 L42 18 Z" fill="#fde047" stroke="#14532d" stroke-width="2"/><path d="M32 28 L35 35 L42 35 L36 39 L38 46 L32 42 L26 46 L28 39 L22 35 L29 35 Z" fill="#fffbeb"/></svg>`;
         }
         if (code === 'upgrade_stone') {
-            return `<img src="assets/ui/item_star_stone.png?v=202612261029" width="${size}" height="${size}" style="object-fit:contain;" alt="Đá Nâng Cấp" />`;
+            return `<img src="assets/ui/item_star_stone.png?v=202612261044" width="${size}" height="${size}" style="object-fit:contain;" alt="Đá Nâng Cấp" />`;
         }
         if (code === 'lucky_charm') {
-            return `<img src="assets/ui/item_magic_dust.png?v=202612261029" width="${size}" height="${size}" style="object-fit:contain;" alt="Bụi Phép May Mắn" />`;
+            return `<img src="assets/ui/item_magic_dust.png?v=202612261044" width="${size}" height="${size}" style="object-fit:contain;" alt="Bụi Phép May Mắn" />`;
         }
         return `<span style="font-size:${Math.round(size * 0.7)}px">✨</span>`;
     }
