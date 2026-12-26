@@ -49,7 +49,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 .auth-screen {
     position: fixed;
     inset: 0;
-    background: url('../assets/login_banner.jpg?v=202612261429') center/cover no-repeat;
+    background: url('../assets/login_banner.jpg?v=202612261445') center/cover no-repeat;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -326,7 +326,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     inset: 0;
     width: 100vw;
     height: 100vh;
-    background: url('../assets/sky_bg.png?v=202612261429') center/cover no-repeat;
+    background: url('../assets/sky_bg.png?v=202612261445') center/cover no-repeat;
     z-index: 0;
     overflow: hidden;
 }
@@ -848,15 +848,16 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     z-index: 2;
     display: flex;
     flex-direction: column;
-    gap: clamp(22px, 3vh, 36px);
+    gap: clamp(28px, 3.6vh, 42px);
 }
 
-/* Sculpted Cloud Island Floor */
+/* Sculpted Cloud Island Floor — pointer-events:none on shell; higher floors get higher z-index via inline style! */
 .cloud-floor {
     position: relative;
     width: 100%;
-    padding: clamp(4px, 0.8vh, 8px) clamp(14px, 3.2vw, 38px) clamp(20px, 2.6vh, 28px);
-    min-height: clamp(172px, 22vh, 214px);
+    padding: clamp(8px, 1vh, 12px) clamp(14px, 3.2vw, 38px) clamp(20px, 2.6vh, 28px);
+    min-height: clamp(176px, 22.5vh, 218px);
+    pointer-events: none;
 }
 
 .cloud-island-img {
@@ -977,8 +978,12 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 2px;
+    margin-bottom: 4px;
     padding: 0 8px;
+    pointer-events: none;
+}
+.floor-header button {
+    pointer-events: auto;
 }
 
 /* Hanging Wooden Floor Sign */
@@ -1000,28 +1005,33 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 
 .slots-row {
     position: relative;
-    z-index: 3;
+    z-index: 5;
     display: grid;
     grid-template-columns: repeat(6, 1fr);
     gap: 8px;
     align-items: end;
-    padding: 0 6px;
+    padding: 28px 6px 0;
+    pointer-events: none;
 }
 
-/* Garden Pot Slot */
-.garden-slot {
+/* Garden Pot Slot — hitbox strictly scoped to pot/pad core (never extends upward into upper floor!) */
+.garden-slot,
+.pot-slot {
     position: relative;
-    height: 158px;
-    border-radius: 22px;
+    height: 118px;
+    border-radius: 20px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: flex-end;
-    padding-bottom: 12px;
+    padding-bottom: 10px;
     cursor: pointer;
+    pointer-events: auto;
+    z-index: 5;
     transition: transform 0.16s;
 }
-.garden-slot:hover { transform: translateY(-5px) scale(1.03); }
+.garden-slot:hover,
+.pot-slot:hover { transform: translateY(-4px) scale(1.03); z-index: 8; }
 
 .slot-empty-pad {
     width: 72px;
@@ -1048,17 +1058,27 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 .slot-visual {
     position: relative;
     width: 100px;
-    height: 136px;
+    height: 108px;
     display: flex;
     align-items: flex-end;
     justify-content: center;
+    pointer-events: none;
 }
 
 .slot-pot-wrap {
     position: absolute;
     bottom: 0;
     z-index: 2;
+    pointer-events: none;
     filter: drop-shadow(0 5px 7px rgba(15, 50, 95, 0.25));
+}
+.slot-pot-wrap *,
+.slot-plant-wrap *,
+.pot-fx-wrap,
+.pot-fx-wrap *,
+.pot-aura,
+.particles {
+    pointer-events: none !important;
 }
 
 .slot-plant-wrap {
@@ -1071,12 +1091,13 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 
 .slot-bug-btn {
     position: absolute;
-    top: 2px;
+    top: -16px;
     right: 0;
-    z-index: 6;
+    z-index: 9;
     border: none;
     background: transparent;
     cursor: pointer;
+    pointer-events: auto;
     animation: bugFloat 1.8s ease-in-out infinite;
     filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.3));
 }
@@ -1206,6 +1227,10 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     justify-content: center;
     text-align: center;
     padding: 20px 36px 26px;
+    pointer-events: none;
+}
+.cloud-floor-locked button {
+    pointer-events: auto;
 }
 .cloud-floor-locked .cloud-island-svg {
     top: 0;
@@ -1213,9 +1238,10 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 }
 .slot-gear-btn {
     position: absolute;
-    top: 16px;
+    top: 10px;
     right: 4px;
-    z-index: 6;
+    z-index: 9;
+    pointer-events: auto;
     width: 26px;
     height: 26px;
     border-radius: 50%;
@@ -3639,7 +3665,7 @@ body.battery-saver .bloom-fx-wrap {
 }
 .beanstalk-repeat-mid {
     width: 100%;
-    background-image: url('../assets/sprites/beanstalk_segment.png?v=202612261429');
+    background-image: url('../assets/sprites/beanstalk_segment.png?v=202612261445');
     background-repeat: repeat-y;
     background-size: 100% auto;
     background-position: top center;
@@ -4027,10 +4053,10 @@ body.battery-saver .bloom-fx-wrap {
     }
     .beanstalk-piece { width: 100%; }
 
-    .floors-container { gap: clamp(12px, 1.8vh, 20px); }
+    .floors-container { gap: clamp(18px, 2.4vh, 26px); }
     .cloud-floor {
-        padding: 2px 2vw 16px;
-        min-height: clamp(130px, 15.5vh, 154px);
+        padding: 4px 2vw 16px;
+        min-height: clamp(134px, 16vh, 158px);
     }
     .cloud-island-img { height: clamp(66px, 8.2vh, 82px); bottom: -4px; }
     .floor-header { padding: 0 2px; gap: 4px; margin-bottom: 0; }
@@ -4046,10 +4072,11 @@ body.battery-saver .bloom-fx-wrap {
     .slots-row {
         grid-template-columns: repeat(6, minmax(0, 1fr));
         gap: 0.5vw;
-        padding: 0 0.5vw;
+        padding: 18px 0.5vw 0;
     }
-    .garden-slot {
-        height: clamp(94px, 11.8vh, 112px);
+    .garden-slot,
+    .pot-slot {
+        height: clamp(78px, 10vh, 94px);
         min-width: 0;
         padding-bottom: 6px;
     }
@@ -4061,7 +4088,7 @@ body.battery-saver .bloom-fx-wrap {
     }
     .slot-visual {
         width: 100%;
-        height: clamp(82px, 10.6vh, 98px);
+        height: clamp(72px, 9.2vh, 86px);
     }
     .slot-pot-wrap { transform: scale(0.58); transform-origin: bottom center; }
     .slot-plant-wrap { bottom: 24px; transform: scale(0.54); transform-origin: bottom center; }
