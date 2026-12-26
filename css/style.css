@@ -49,7 +49,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 .auth-screen {
     position: fixed;
     inset: 0;
-    background: url('../assets/login_banner.jpg?v=202612261606') center/cover no-repeat;
+    background: url('../assets/login_banner.jpg?v=202612261614') center/cover no-repeat;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -326,7 +326,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     inset: 0;
     width: 100vw;
     height: 100vh;
-    background: url('../assets/sky_bg.png?v=202612261606') center/cover no-repeat;
+    background: url('../assets/sky_bg.png?v=202612261614') center/cover no-repeat;
     z-index: 0;
     overflow: hidden;
 }
@@ -861,14 +861,14 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     pointer-events: none;
 }
 
-/* LAYER 1 (z-index: 1 — BEHIND Beanstalk): Main Cloud Island Platform */
+/* LAYER 2 (z-index: 5 — IN FRONT OF Beanstalk z:2 so the cloud belly naturally swallows the passing trunk!) */
 .cloud-island-wrap {
     position: absolute;
     left: 0;
     right: 0;
     bottom: -8px;
     height: 124px;
-    z-index: 1;
+    z-index: 5;
     pointer-events: none;
 }
 .cloud-island-wrap.locked {
@@ -916,14 +916,14 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 .cloud-theme-5 .cloud-belly-tint { background: linear-gradient(90deg, #fb7185, #fde047, #4ade80, #38bdf8, #c084fc); opacity: 0.68; }
 .cloud-island-wrap.locked .cloud-belly-tint { display: none; }
 
-/* LAYER 3 (z-index: 5 — IN FRONT OF Beanstalk z:3): Fluffy Front Cloud Puff Collar + Soft AO Contact Shadow! */
+/* LAYER 3 (z-index: 6 — Upper-lip cloud pocket & soft socket shadow where the Beanstalk emerges upward from the cloud core!) */
 .cloud-collar {
     position: absolute;
-    left: clamp(8px, 1.5vw, 24px);
-    bottom: -10px;
-    width: clamp(190px, 19.5vw, 242px);
-    height: 92px;
-    z-index: 5;
+    left: clamp(16px, 2.2vw, 34px);
+    bottom: 48px;
+    width: clamp(168px, 17vw, 212px);
+    height: 62px;
+    z-index: 6;
     pointer-events: none;
 }
 .cloud-collar-puff {
@@ -933,30 +933,29 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     height: 100%;
     display: block;
     pointer-events: none;
-    -webkit-mask-image: radial-gradient(ellipse 88% 82% at 50% 62%, black 60%, transparent 100%);
-    mask-image: radial-gradient(ellipse 88% 82% at 50% 62%, black 60%, transparent 100%);
-    filter: drop-shadow(0 6px 8px rgba(15, 50, 95, 0.2));
+    -webkit-mask-image: radial-gradient(ellipse 86% 78% at 50% 66%, black 55%, transparent 100%);
+    mask-image: radial-gradient(ellipse 86% 78% at 50% 66%, black 55%, transparent 100%);
 }
-/* Soft moss-green / sky-pastel Ambient Occlusion right where the Beanstalk emerges from the cloud core */
+/* Soft dark moss/sky socket shadow right at the upper cloud rim where the trunk emerges */
 .cloud-collar-ao-top {
     position: absolute;
-    left: 22%;
-    right: 22%;
-    top: 22px;
-    height: 22px;
+    left: 24%;
+    right: 24%;
+    top: 10px;
+    height: 18px;
     border-radius: 50%;
-    background: radial-gradient(ellipse at center, rgba(20, 83, 45, 0.34) 0%, rgba(56, 189, 248, 0.16) 55%, transparent 100%);
+    background: radial-gradient(ellipse at center, rgba(15, 55, 32, 0.42) 0%, rgba(30, 64, 175, 0.14) 55%, transparent 100%);
     z-index: 2;
     pointer-events: none;
 }
 .cloud-collar-ao-bottom {
     position: absolute;
-    left: 26%;
-    right: 26%;
-    bottom: -6px;
-    height: 18px;
+    left: 24%;
+    right: 24%;
+    bottom: -56px;
+    height: 16px;
     border-radius: 50%;
-    background: radial-gradient(ellipse at center, rgba(15, 45, 30, 0.32) 0%, transparent 100%);
+    background: radial-gradient(ellipse at center, rgba(10, 35, 25, 0.36) 0%, transparent 100%);
     z-index: 0;
     pointer-events: none;
 }
@@ -3494,12 +3493,12 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 .garden-column {
     padding-left: 0 !important;
 }
-/* LAYER 2 (z-index: 3 — SANDWICHED between Cloud Back z:1 and Front Cloud Collar z:5!) */
+/* LAYER 1 (z-index: 2 — BEHIND Cloud Island z:5 so each cloud naturally swallows the passing Beanstalk!) */
 .beanstalk-spine {
     left: clamp(18px, 2.5vw, 38px) !important;
     transform: none !important;
     width: clamp(160px, 16.5vw, 204px) !important;
-    z-index: 3 !important;
+    z-index: 2 !important;
     opacity: 0.99;
 }
 .beanstalk-base-piece {
@@ -3866,7 +3865,7 @@ body.battery-saver .bloom-fx-wrap {
 }
 .beanstalk-repeat-mid {
     width: 100%;
-    background-image: url('../assets/sprites/beanstalk_segment.png?v=202612261606');
+    background-image: url('../assets/sprites/beanstalk_segment.png?v=202612261614');
     background-repeat: repeat-y;
     background-size: 100% auto;
     background-position: top center;
@@ -4261,8 +4260,9 @@ body.battery-saver .bloom-fx-wrap {
     }
     .cloud-island-wrap { left: 0; right: 0; height: clamp(74px, 9vh, 90px); bottom: -4px; }
     .cloud-belly-tint { height: 18px; bottom: 4px; }
-    .cloud-collar { left: 0; bottom: -5px; width: clamp(76px, 20vw, 90px); height: 56px; }
-    .cloud-collar-ao-top { top: 14px; height: 14px; }
+    .cloud-collar { left: 4px; bottom: 26px; width: clamp(68px, 18vw, 82px); height: 38px; }
+    .cloud-collar-ao-top { top: 6px; height: 11px; }
+    .cloud-collar-ao-bottom { bottom: -32px; height: 11px; }
     .floor-cloud-badge { right: 4px; bottom: 3px; min-width: 26px; height: 22px; font-size: 11px; padding: 0 6px; border-width: 2px; }
     .floor-header { padding: 0 2px; gap: 4px; margin-bottom: 0; }
     .floor-badge { font-size: clamp(11px, 2.9vw, 12.5px); padding: 2px 9px; }
