@@ -49,7 +49,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 .auth-screen {
     position: fixed;
     inset: 0;
-    background: url('../assets/login_banner.jpg?v=202612261614') center/cover no-repeat;
+    background: url('../assets/login_banner.jpg?v=202612280846') center/cover no-repeat;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -326,7 +326,7 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     inset: 0;
     width: 100vw;
     height: 100vh;
-    background: url('../assets/sky_bg.png?v=202612261614') center/cover no-repeat;
+    background: url('../assets/sky_bg.png?v=202612280846') center/cover no-repeat;
     z-index: 0;
     overflow: hidden;
 }
@@ -861,15 +861,45 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     pointer-events: none;
 }
 
-/* LAYER 2 (z-index: 5 — IN FRONT OF Beanstalk z:2 so the cloud belly naturally swallows the passing trunk!) */
+/* 2-LAYER STORYBOOK CLOUD SANDWICHING: z:1 cloud_back -> z:2 Center Beanstalk -> z:3 cloud_front -> z:12+ Pots/Pets */
 .cloud-island-wrap {
     position: absolute;
     left: 0;
     right: 0;
-    bottom: -8px;
-    height: 124px;
-    z-index: 5;
+    bottom: -26px;
+    height: 186px;
+    z-index: 1;
     pointer-events: none;
+}
+.cloud-back-layer { z-index: 1; }
+.cloud-front-layer { z-index: 3; }
+.cloud-front-layer .cloud-island-img {
+    filter: none !important;
+}
+.center-stalk-spacer {
+    pointer-events: none;
+    height: 1px;
+}
+.valley-base-scene {
+    position: relative;
+    width: 100%;
+    margin-top: -36px;
+    z-index: 2;
+    pointer-events: none;
+    display: block;
+    overflow: visible;
+}
+/* 1900x562 wide canvas: trunk sits at 36.84% => shift so it lands on the LEFT axis (16.5% of the cloud width) */
+.valley-base-img {
+    width: 190%;
+    max-width: none;
+    margin-left: -53.5%;
+    height: auto;
+    display: block;
+    pointer-events: none;
+    /* Cross-fade the top edge of the roots over the tiled trunk (spine overlaps ~230px below) => no hard seam */
+    -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.55) 7%, #000 20%);
+    mask-image: linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.55) 7%, #000 20%);
 }
 .cloud-island-wrap.locked {
     top: 0;
@@ -916,48 +946,16 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
 .cloud-theme-5 .cloud-belly-tint { background: linear-gradient(90deg, #fb7185, #fde047, #4ade80, #38bdf8, #c084fc); opacity: 0.68; }
 .cloud-island-wrap.locked .cloud-belly-tint { display: none; }
 
-/* LAYER 3 (z-index: 6 — Upper-lip cloud pocket & soft socket shadow where the Beanstalk emerges upward from the cloud core!) */
-.cloud-collar {
+/* Soft CSS Radial Mist Blend where Beanstalk meets cloud surface (zero hard oval saucer!) */
+.cloud-stalk-mist {
     position: absolute;
-    left: clamp(16px, 2.2vw, 34px);
-    bottom: 48px;
-    width: clamp(168px, 17vw, 212px);
-    height: 62px;
+    left: clamp(20px, 2.6vw, 40px);
+    bottom: 24px;
+    width: clamp(150px, 15.5vw, 196px);
+    height: 44px;
     z-index: 6;
     pointer-events: none;
-}
-.cloud-collar-puff {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    display: block;
-    pointer-events: none;
-    -webkit-mask-image: radial-gradient(ellipse 86% 78% at 50% 66%, black 55%, transparent 100%);
-    mask-image: radial-gradient(ellipse 86% 78% at 50% 66%, black 55%, transparent 100%);
-}
-/* Soft dark moss/sky socket shadow right at the upper cloud rim where the trunk emerges */
-.cloud-collar-ao-top {
-    position: absolute;
-    left: 24%;
-    right: 24%;
-    top: 10px;
-    height: 18px;
-    border-radius: 50%;
-    background: radial-gradient(ellipse at center, rgba(15, 55, 32, 0.42) 0%, rgba(30, 64, 175, 0.14) 55%, transparent 100%);
-    z-index: 2;
-    pointer-events: none;
-}
-.cloud-collar-ao-bottom {
-    position: absolute;
-    left: 24%;
-    right: 24%;
-    bottom: -56px;
-    height: 16px;
-    border-radius: 50%;
-    background: radial-gradient(ellipse at center, rgba(10, 35, 25, 0.36) 0%, transparent 100%);
-    z-index: 0;
-    pointer-events: none;
+    background: radial-gradient(ellipse at 50% 60%, rgba(255, 255, 255, 0.88) 0%, rgba(240, 249, 255, 0.55) 45%, rgba(255, 255, 255, 0) 78%);
 }
 
 /* Cute Cloud-Shaped Floor Number Badge tucked at bottom-right corner (ZingPlay authentic!) */
@@ -1112,14 +1110,15 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     box-shadow: 0 4px 10px rgba(15, 45, 85, 0.28);
 }
 
+/* Single continuous row of 6 pots on the cloud wing to the RIGHT of the left Beanstalk (26% -> 95% of cloud width) */
 .slots-row {
     position: relative;
     z-index: var(--fl-z, 12);
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
-    gap: 8px;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.6%;
     align-items: end;
-    padding: 28px 44px 0 clamp(178px, 19.5vw, 224px);
+    padding: 28px 5% 0 26%;
     pointer-events: none;
 }
 
@@ -1895,8 +1894,8 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     animation: decorSwing 3.6s ease-in-out infinite;
     filter: drop-shadow(0 5px 8px rgba(15, 45, 85, 0.25));
 }
-.cloud-decor-hang.hang-left { left: 105px; }
-.cloud-decor-hang.hang-right { right: 110px; animation-delay: -1.4s; }
+.cloud-decor-hang.hang-left { left: 32%; z-index: 4; }
+.cloud-decor-hang.hang-right { right: 12%; animation-delay: -1.4s; z-index: 4; }
 
 @keyframes decorSwing {
     0%, 100% { transform: rotate(-6deg); }
@@ -3489,17 +3488,32 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
     pointer-events: none;
     z-index: 0;
 }
-/* Center-Axis Giant Magical Beanstalk weaving behind all cloud islands! */
+/* LEFT-AXIS Giant Beanstalk: trunk center at 16.5% of the cloud width, piercing every cloud island! */
 .garden-column {
     padding-left: 0 !important;
 }
-/* LAYER 1 (z-index: 2 — BEHIND Cloud Island z:5 so each cloud naturally swallows the passing Beanstalk!) */
+/* LAYER 2 (z-index: 2 — SANDWICHED between cloud_back z:1 and the trunk-collar cloud_front z:3!) */
 .beanstalk-spine {
-    left: clamp(18px, 2.5vw, 38px) !important;
-    transform: none !important;
-    width: clamp(160px, 16.5vw, 204px) !important;
+    left: 16.5% !important;
+    transform: translateX(-50%) !important;
+    width: clamp(200px, 29vw, 290px) !important;
     z-index: 2 !important;
-    opacity: 0.99;
+    opacity: 1;
+}
+.cloud-floor {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+}
+/* Trunk-only front collar (cloud_front.png) + soft ambient-occlusion hollow right where the trunk dives into the cloud */
+.cloud-front-layer .cloud-collar-ao {
+    position: absolute;
+    left: 16.5%;
+    top: 30%;
+    width: 25%;
+    height: 24%;
+    transform: translateX(-50%);
+    background: radial-gradient(ellipse at 50% 72%, rgba(10, 45, 26, 0.55) 0%, rgba(34, 80, 58, 0.22) 46%, rgba(34, 80, 58, 0) 74%);
+    pointer-events: none;
 }
 .beanstalk-base-piece {
     margin-top: -28px;
@@ -3545,9 +3559,9 @@ button, .garden-slot, .seed-chip, .tab-btn, .sub-tab {
         opacity: 0.58;
     }
     .beanstalk-spine {
-        left: 6px !important;
-        transform: none !important;
-        width: clamp(64px, 17vw, 76px) !important;
+        left: 16.5% !important;
+        transform: translateX(-50%) !important;
+        width: clamp(86px, 24vw, 104px) !important;
     }
     .floor-medallion-badge {
         font-size: 10.5px;
@@ -3865,12 +3879,13 @@ body.battery-saver .bloom-fx-wrap {
 }
 .beanstalk-repeat-mid {
     width: 100%;
-    background-image: url('../assets/sprites/beanstalk_segment.png?v=202612261614');
+    flex: 1 1 auto;
+    min-height: 240px;
+    background-image: url('../assets/sprites/beanstalk_segment.png?v=202612280846');
     background-repeat: repeat-y;
     background-size: 100% auto;
     background-position: top center;
-    margin-top: -14px;
-    margin-bottom: -14px;
+    margin-top: -18px;
 }
 .quick-scroll-nav {
     position: fixed;
@@ -4246,10 +4261,10 @@ body.battery-saver .bloom-fx-wrap {
         max-width: 100%;
     }
     .beanstalk-spine {
-        left: 6px !important;
-        transform: none !important;
-        width: clamp(64px, 17vw, 76px) !important;
-        opacity: 0.98;
+        left: 16.5% !important;
+        transform: translateX(-50%) !important;
+        width: clamp(86px, 24vw, 104px) !important;
+        opacity: 1;
     }
     .beanstalk-piece { width: 100%; }
 
@@ -4258,26 +4273,23 @@ body.battery-saver .bloom-fx-wrap {
         padding: 4px 2vw 16px;
         min-height: clamp(134px, 16vh, 158px);
     }
-    .cloud-island-wrap { left: 0; right: 0; height: clamp(74px, 9vh, 90px); bottom: -4px; }
-    .cloud-belly-tint { height: 18px; bottom: 4px; }
-    .cloud-collar { left: 4px; bottom: 26px; width: clamp(68px, 18vw, 82px); height: 38px; }
-    .cloud-collar-ao-top { top: 6px; height: 11px; }
-    .cloud-collar-ao-bottom { bottom: -32px; height: 11px; }
+    .cloud-island-wrap { left: 0; right: 0; height: clamp(102px, 12.2vh, 120px); bottom: -14px; }
+    .valley-base-scene { margin-top: -18px; }
     .floor-cloud-badge { right: 4px; bottom: 3px; min-width: 26px; height: 22px; font-size: 11px; padding: 0 6px; border-width: 2px; }
     .floor-header { padding: 0 2px; gap: 4px; margin-bottom: 0; }
     .floor-badge { font-size: clamp(11px, 2.9vw, 12.5px); padding: 2px 9px; }
     .floor-decor-buffs { display: none; }
     .cloud-decor-edge { display: none; }
-    .cloud-decor-hang { width: 9vw; bottom: -32px; }
-    .cloud-decor-hang.hang-left { left: 7vw; }
-    .cloud-decor-hang.hang-right { right: 7vw; }
+    .cloud-decor-hang { width: 9vw; bottom: -32px; z-index: 4; }
+    .cloud-decor-hang.hang-left { left: 32%; }
+    .cloud-decor-hang.hang-right { right: 12%; }
     .cloud-decor-fly { width: 10vw; right: 2vw; top: -8px; }
 
-    /* ALL 6 POTS IN ONE SINGLE ROW ON THE CLOUD ISLAND (clear of left Beanstalk deeply nested inside cloud!) */
+    /* SINGLE ROW OF 6 POTS ON THE CLOUD WING RIGHT OF THE LEFT-AXIS BEANSTALK (26% -> 95%) */
     .slots-row {
         grid-template-columns: repeat(6, minmax(0, 1fr));
-        gap: 0.5vw;
-        padding: 18px 18px 0 clamp(62px, 16.5vw, 76px);
+        gap: 1px;
+        padding: 18px 3% 0 26%;
     }
     .garden-slot,
     .pot-slot {
