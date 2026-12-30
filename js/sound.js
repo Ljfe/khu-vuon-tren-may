@@ -1,15 +1,29 @@
-// Web Audio API Sound Effects & Gentle Music-Box/Marimba BGM for Khu Vuon Tren May
+// Web Audio API Sound Effects & Automatic Day/Night Romantic Piano BGM for Khu Vuon Tren May
 const SoundFX = {
     enabled: localStorage.getItem('kvtm_sound') !== 'off',
-    bgmEnabled: localStorage.getItem('kvtm_bgm') === 'on',
+    bgmEnabled: localStorage.getItem('kvtm_bgm') !== 'off',
     ctx: null,
+    bgmMasterGain: null,
     bgmTimer: null,
     bgmStep: 0,
     bgmStarted: false,
+    bgmMood: 'day', // 'day' (06:00-17:30) | 'night' (17:30-06:00)
+    bgmFadeTimer: null,
+    bgmAudioEl: null, // Optional custom MP3 player if window.KVTM_CUSTOM_BGM is configured
     harvestCombo: 0,
     harvestComboTimer: null,
 
+    getAutoIsNight() {
+        const now = new Date();
+        const utcMs = now.getTime() + now.getTimezoneOffset() * 60000;
+        const vn = new Date(utcMs + 7 * 3600000);
+        const h = vn.getHours() + vn.getMinutes() / 60;
+        return (h >= 17.5 || h < 6.0);
+    },
+
     initAutoBGM() {
+        this.bgmMood = this.getAutoIsNight() ? 'night' : 'day';
+
         const startOnce = () => {
             if (this.enabled && this.bgmEnabled && !this.bgmStarted) {
                 this.ensureCtx();
@@ -21,12 +35,33 @@ const SoundFX = {
         window.addEventListener('pointerdown', startOnce, { passive: true });
         window.addEventListener('keydown', startOnce, { passive: true });
 
+        // Pause/resume audio cleanly when tab sleeps (battery friendly on mobile!)
+        document.addEventListener('visibilitychange', () => {
+            if (!this.ctx) return;
+            if (document.hidden) {
+                if (this.bgmAudioEl && !this.bgmAudioEl.paused) {
+                    try { this.bgmAudioEl.pause(); } catch (e) {}
+                }
+                if (this.ctx.state === 'running') {
+                    this.ctx.suspend().catch(() => {});
+                }
+            } else if (this.enabled) {
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume().catch(() => {});
+                }
+                if (this.bgmAudioEl && this.bgmEnabled && this.bgmStarted) {
+                    this.bgmAudioEl.play().catch(() => {});
+                }
+            }
+        });
+
         // Cleanly stop & close AudioContext before tab reload/close to avoid Electron audible-tab race
         const cleanupAudio = () => {
             this.stopBGM();
             if (this.ctx) {
                 try { this.ctx.close(); } catch (e) {}
                 this.ctx = null;
+                this.bgmMasterGain = null;
             }
         };
         window.addEventListener('beforeunload', cleanupAudio);
@@ -51,6 +86,9 @@ const SoundFX = {
             const AudioCtx = window.AudioContext || window.webkitAudioContext;
             if (!AudioCtx) return null;
             this.ctx = new AudioCtx();
+            this.bgmMasterGain = this.ctx.createGain();
+            this.bgmMasterGain.gain.setValueAtTime(0.85, this.ctx.currentTime);
+            this.bgmMasterGain.connect(this.ctx.destination);
         }
         if (this.ctx.state === 'suspended') {
             this.ctx.resume().catch(() => {});
@@ -272,35 +310,242 @@ const SoundFX = {
         this.tone(240, 0.18, 'sawtooth', 0.06, 0.11);
     },
 
-    // Gentle fairytale music-box / marimba BGM loop
-    startBGM() {
-        if (!this.enabled || this.bgmTimer) return;
-        this.bgmStarted = true;
-        // Peaceful C-major pentatonic sky-garden lullaby
-        const melody = [
-            523.25, 659.25, 783.99, 659.25, 880.00, 783.99, 659.25, 0,
-            587.33, 659.25, 783.99, 1046.50, 880.00, 783.99, 659.25, 0,
-            523.25, 783.99, 880.00, 1046.50, 880.00, 783.99, 659.25, 587.33,
-            523.25, 659.25, 587.33, 440.00, 523.25, 0, 0, 0
-        ];
-        this.bgmTimer = setInterval(() => {
-            if (!this.enabled || document.hidden) return;
-            const note = melody[this.bgmStep % melody.length];
-            this.bgmStep++;
-            if (note > 0) {
-                this.tone(note, 0.42, 'sine', 0.022, 0);
-                // Soft warm harmonic octave lower every 4th beat
-                if (this.bgmStep % 4 === 1) {
-                    this.tone(note * 0.5, 0.55, 'triangle', 0.014, 0);
-                }
-            }
-        }, 480);
+    // Warm acoustic piano / midnight lo-fi piano voice routed through bgmMasterGain
+    playPianoNote(freq, dur = 1.4, vol = 0.036, mode = 'day') {
+        const ctx = this.ensureCtx();
+        if (!ctx || !this.bgmMasterGain || !freq || freq <= 0) return;
+        const now = ctx.currentTime;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        if (mode === 'day') {
+            // Expressive warm acoustic grand piano (bright soft hammer -> mellow woody resonance)
+            filter.frequency.setValueAtTime(Math.min(3400, freq * 5.2), now);
+            filter.frequency.exponentialRampToValueAtTime(Math.max(480, freq * 1.6), now + dur * 0.85);
+            filter.Q.setValueAtTime(0.8, now);
+        } else {
+            // Dreamy hushed lo-fi midnight piano / music-box
+            filter.frequency.setValueAtTime(Math.min(1850, freq * 3.0), now);
+            filter.frequency.exponentialRampToValueAtTime(Math.max(320, freq * 1.15), now + dur * 0.9);
+            filter.Q.setValueAtTime(0.6, now);
+        }
+
+        const env = ctx.createGain();
+        env.gain.setValueAtTime(0.0005, now);
+        env.gain.linearRampToValueAtTime(vol, now + (mode === 'day' ? 0.018 : 0.032));
+        env.gain.exponentialRampToValueAtTime(vol * 0.42, now + dur * 0.35);
+        env.gain.exponentialRampToValueAtTime(0.0005, now + dur);
+
+        // Fundamental + gentle 2nd harmonic (piano string warmth) + delicate 3rd overtone
+        const osc1 = ctx.createOscillator();
+        osc1.type = mode === 'day' ? 'triangle' : 'sine';
+        osc1.frequency.setValueAtTime(freq, now);
+
+        const osc2 = ctx.createOscillator();
+        osc2.type = 'sine';
+        osc2.frequency.setValueAtTime(freq * 2, now);
+        const g2 = ctx.createGain();
+        g2.gain.setValueAtTime(mode === 'day' ? 0.28 : 0.16, now);
+        g2.gain.exponentialRampToValueAtTime(0.01, now + dur * 0.55);
+
+        const osc3 = ctx.createOscillator();
+        osc3.type = 'sine';
+        osc3.frequency.setValueAtTime(freq * (mode === 'day' ? 3 : 4), now);
+        const g3 = ctx.createGain();
+        g3.gain.setValueAtTime(mode === 'day' ? 0.08 : 0.06, now);
+        g3.gain.exponentialRampToValueAtTime(0.005, now + dur * 0.28);
+
+        osc1.connect(filter);
+        osc2.connect(g2); g2.connect(filter);
+        osc3.connect(g3); g3.connect(filter);
+        filter.connect(env);
+        env.connect(this.bgmMasterGain);
+
+        osc1.start(now); osc2.start(now); osc3.start(now);
+        const stopAt = now + dur + 0.05;
+        osc1.stop(stopAt); osc2.stop(stopAt); osc3.stop(stopAt);
     },
 
-    stopBGM() {
+    // Smoothly crossfade BGM when Day (06:00-17:30) <-> Night (17:30-06:00) switches!
+    setDayNight(isNight) {
+        const nextMood = isNight ? 'night' : 'day';
+        if (this.bgmMood === nextMood) return;
+        this.bgmMood = nextMood;
+        if (!this.bgmStarted || !this.enabled || !this.bgmEnabled) return;
+
+        // Smooth fade-out -> switch track -> fade-in
+        clearTimeout(this.bgmFadeTimer);
+        if (this.bgmAudioEl) {
+            this._crossfadeCustomAudio(nextMood);
+            return;
+        }
+        const ctx = this.ctx;
+        if (ctx && this.bgmMasterGain) {
+            const now = ctx.currentTime;
+            try {
+                this.bgmMasterGain.gain.cancelScheduledValues(now);
+                this.bgmMasterGain.gain.setValueAtTime(this.bgmMasterGain.gain.value, now);
+                this.bgmMasterGain.gain.linearRampToValueAtTime(0.001, now + 0.9);
+            } catch (e) {}
+            this.bgmFadeTimer = setTimeout(() => {
+                this._stopLoopOnly();
+                this.bgmStep = 0;
+                this._startSynthLoop();
+                if (this.ctx && this.bgmMasterGain && this.enabled) {
+                    const t = this.ctx.currentTime;
+                    this.bgmMasterGain.gain.cancelScheduledValues(t);
+                    this.bgmMasterGain.gain.setValueAtTime(0.001, t);
+                    this.bgmMasterGain.gain.linearRampToValueAtTime(0.85, t + 1.2);
+                }
+            }, 950);
+        } else {
+            this._stopLoopOnly();
+            this.bgmStep = 0;
+            this._startSynthLoop();
+        }
+    },
+
+    _crossfadeCustomAudio(nextMood) {
+        const cfg = window.KVTM_CUSTOM_BGM;
+        const src = cfg && cfg[nextMood];
+        if (!src || !this.bgmAudioEl) return;
+        const el = this.bgmAudioEl;
+        let vol = el.volume;
+        const fadeOut = setInterval(() => {
+            vol = Math.max(0, vol - 0.06);
+            el.volume = vol;
+            if (vol <= 0.02) {
+                clearInterval(fadeOut);
+                el.src = src;
+                el.play().catch(() => {});
+                const fadeIn = setInterval(() => {
+                    vol = Math.min(0.45, vol + 0.04);
+                    el.volume = vol;
+                    if (vol >= 0.45) clearInterval(fadeIn);
+                }, 70);
+            }
+        }, 65);
+    },
+
+    // Day Piano ("The Way I Still Love You" inspired: warm F-major romantic ballad)
+    // Night Lo-Fi Piano ("7% - Xmaswu" inspired: soft Eb-major / Cm9 midnight lullaby)
+    _startSynthLoop() {
+        if (!this.enabled || !this.bgmEnabled || this.bgmTimer) return;
+        const mood = this.bgmMood;
+
+        // Frequency helper map (Hz)
+        const N = {
+            Bb2: 116.54, C3: 130.81, D3: 146.83, Eb3: 155.56, F3: 174.61, G3: 196.00, Ab3: 207.65, A3: 220.00, Bb3: 233.08,
+            C4: 261.63, D4: 293.66, Eb4: 311.13, E4: 329.63, F4: 349.23, G4: 392.00, Ab4: 415.30, A4: 440.00, Bb4: 466.16,
+            C5: 523.25, D5: 587.33, Eb5: 622.25, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880.00
+        };
+
+        // Day track: 32-step romantic slow piano arpeggio + singing melody (F -> Dm -> Bb -> C)
+        const daySteps = [
+            // Bar 1: F major (warm longing motif)
+            { b: N.F3,  m: N.A4,  d: 1.5 }, { b: N.C4,  m: 0,     d: 1.1 }, { b: N.F4,  m: N.C5,  d: 1.4 }, { b: N.A4,  m: N.D5,  d: 1.4 },
+            { b: N.C4,  m: N.C5,  d: 1.8 }, { b: N.F4,  m: 0,     d: 1.1 }, { b: N.A4,  m: N.A4,  d: 1.3 }, { b: N.C4,  m: N.G4,  d: 1.3 },
+            // Bar 2: D minor 7 (tender descending phrase)
+            { b: N.D3,  m: N.F4,  d: 1.6 }, { b: N.A3,  m: 0,     d: 1.1 }, { b: N.D4,  m: N.A4,  d: 1.4 }, { b: N.F4,  m: N.C5,  d: 1.5 },
+            { b: N.A3,  m: N.Bb4, d: 1.8 }, { b: N.D4,  m: 0,     d: 1.1 }, { b: N.F4,  m: N.A4,  d: 1.4 }, { b: N.A3,  m: N.G4,  d: 1.3 },
+            // Bar 3: Bb major 7 (soaring nostalgic lift)
+            { b: N.Bb2, m: N.F4,  d: 1.6 }, { b: N.F3,  m: 0,     d: 1.1 }, { b: N.Bb3, m: N.D5,  d: 1.6 }, { b: N.D4,  m: N.F5,  d: 1.5 },
+            { b: N.F3,  m: N.E5,  d: 1.7 }, { b: N.Bb3, m: N.D5,  d: 1.3 }, { b: N.D4,  m: N.C5,  d: 1.4 }, { b: N.F3,  m: N.A4,  d: 1.3 },
+            // Bar 4: C9sus4 -> C7 (gentle resolution)
+            { b: N.C3,  m: N.G4,  d: 1.6 }, { b: N.G3,  m: 0,     d: 1.1 }, { b: N.C4,  m: N.A4,  d: 1.4 }, { b: N.E4,  m: N.G4,  d: 1.6 },
+            { b: N.G3,  m: N.F4,  d: 2.0 }, { b: N.C4,  m: 0,     d: 1.2 }, { b: N.E4,  m: N.G4,  d: 1.4 }, { b: 0,     m: 0,     d: 1.0 }
+        ];
+
+        // Night track: 32-step hushed lo-fi piano / music-box ("7% - Xmaswu" vibe: EbMaj7 -> Cm9 -> AbMaj7 -> Bb6/9)
+        const nightSteps = [
+            // Bar 1: EbMaj7
+            { b: N.Eb3, c: [N.G3, N.Bb3, N.D4], m: N.G4,  d: 2.1 }, { b: 0, m: 0, d: 1.0 },
+            { b: 0,     m: N.Bb4, d: 1.6 }, { b: 0, m: N.D5, d: 1.7 },
+            { b: N.Bb3, m: N.C5,  d: 1.9 }, { b: 0, m: 0, d: 1.0 },
+            { b: 0,     m: N.Bb4, d: 1.5 }, { b: 0, m: N.G4, d: 1.5 },
+            // Bar 2: Cm9
+            { b: N.C3,  c: [N.G3, N.Bb3, N.D4], m: N.Eb4, d: 2.1 }, { b: 0, m: 0, d: 1.0 },
+            { b: 0,     m: N.G4,  d: 1.6 }, { b: 0, m: N.Bb4, d: 1.6 },
+            { b: N.G3,  m: N.D5,  d: 1.9 }, { b: 0, m: N.C5, d: 1.5 },
+            { b: 0,     m: N.Bb4, d: 1.6 }, { b: 0, m: 0, d: 1.0 },
+            // Bar 3: AbMaj7
+            { b: N.Ab3, c: [N.C4, N.Eb4, N.G4], m: N.C5,  d: 2.1 }, { b: 0, m: 0, d: 1.0 },
+            { b: 0,     m: N.Bb4, d: 1.6 }, { b: 0, m: N.G4, d: 1.6 },
+            { b: N.Eb4, m: N.F4,  d: 1.9 }, { b: 0, m: N.G4, d: 1.5 },
+            { b: 0,     m: N.Eb4, d: 1.7 }, { b: 0, m: 0, d: 1.0 },
+            // Bar 4: Bb6/9
+            { b: N.Bb2, c: [N.F3, N.C4, N.D4],  m: N.F4,  d: 2.2 }, { b: 0, m: 0, d: 1.0 },
+            { b: 0,     m: N.G4,  d: 1.6 }, { b: 0, m: N.F4, d: 1.6 },
+            { b: N.F3,  m: N.Eb4, d: 2.1 }, { b: 0, m: 0, d: 1.0 },
+            { b: 0,     m: N.D4,  d: 1.6 }, { b: 0, m: 0, d: 1.0 }
+        ];
+
+        const track = mood === 'night' ? nightSteps : daySteps;
+        const stepMs = mood === 'night' ? 540 : 475;
+
+        const playStep = () => {
+            if (!this.enabled || !this.bgmEnabled || document.hidden) return;
+            const s = track[this.bgmStep % track.length];
+            this.bgmStep++;
+            if (!s) return;
+            if (s.b) this.playPianoNote(s.b, s.d * 1.1, mood === 'night' ? 0.024 : 0.026, mood);
+            if (s.c && s.c.length) {
+                s.c.forEach((cf, idx) => {
+                    setTimeout(() => {
+                        if (this.enabled && !document.hidden) {
+                            this.playPianoNote(cf, s.d * 0.95, 0.015, mood);
+                        }
+                    }, idx * 42);
+                });
+            }
+            if (s.m) this.playPianoNote(s.m, s.d, mood === 'night' ? 0.030 : 0.034, mood);
+        };
+
+        playStep();
+        this.bgmTimer = setInterval(playStep, stepMs);
+    },
+
+    _stopLoopOnly() {
         if (this.bgmTimer) {
             clearInterval(this.bgmTimer);
             this.bgmTimer = null;
+        }
+    },
+
+    startBGM() {
+        if (!this.enabled || !this.bgmEnabled) return;
+        this.bgmStarted = true;
+        // Optional custom MP3 mode if user sets window.KVTM_CUSTOM_BGM = { day: 'assets/audio/bgm_day.mp3', night: 'assets/audio/bgm_night.mp3' }
+        const custom = window.KVTM_CUSTOM_BGM;
+        if (custom && custom[this.bgmMood]) {
+            if (!this.bgmAudioEl) {
+                this.bgmAudioEl = new Audio(custom[this.bgmMood]);
+                this.bgmAudioEl.loop = true;
+                this.bgmAudioEl.volume = 0.45;
+                this.bgmAudioEl.addEventListener('error', () => {
+                    // Graceful fallback to built-in Web Audio piano if MP3 is missing
+                    this.bgmAudioEl = null;
+                    this._startSynthLoop();
+                });
+            }
+            this.bgmAudioEl.play().catch(() => {});
+            return;
+        }
+        const ctx = this.ensureCtx();
+        if (ctx && this.bgmMasterGain) {
+            const now = ctx.currentTime;
+            this.bgmMasterGain.gain.cancelScheduledValues(now);
+            this.bgmMasterGain.gain.setValueAtTime(0.001, now);
+            this.bgmMasterGain.gain.linearRampToValueAtTime(0.85, now + 1.0);
+        }
+        this._startSynthLoop();
+    },
+
+    stopBGM() {
+        clearTimeout(this.bgmFadeTimer);
+        this._stopLoopOnly();
+        if (this.bgmAudioEl) {
+            try { this.bgmAudioEl.pause(); } catch (e) {}
         }
     }
 };
