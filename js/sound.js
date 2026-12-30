@@ -14,9 +14,64 @@ const SoundFX = {
     bgmMood: 'day', // 'day' (06:00-17:30) | 'night' (17:30-06:00)
     bgmFadeTimer: null,
     bgmAudioEl: null,
+    _iosUnlockEl: null,
     _unlocked: false,
     harvestCombo: 0,
     harvestComboTimer: null,
+
+    // Tiny valid 8kHz mono silent WAV (~0.1s) to switch iOS Safari AVAudioSession from Ringer -> Media Playback
+    // (Makes Web Audio audible on iPhone even when the side Silent Switch is turned ON!)
+    _getSilentWavUrl() {
+        if (this._silentWavUrl) return this._silentWavUrl;
+        const sampleRate = 8000;
+        const numSamples = 800; // 0.1s silence
+        const buf = new ArrayBuffer(44 + numSamples);
+        const view = new DataView(buf);
+        const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + numSamples, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true); // PCM
+        view.setUint16(22, 1, true); // Mono
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate, true);
+        view.setUint16(32, 1, true);
+        view.setUint16(34, 8, true); // 8-bit unsigned PCM
+        writeStr(36, 'data');
+        view.setUint32(40, numSamples, true);
+        for (let i = 0; i < numSamples; i++) view.setUint8(44 + i, 128); // 128 = silence in 8-bit PCM
+        const blob = new Blob([buf], { type: 'audio/wav' });
+        this._silentWavUrl = URL.createObjectURL(blob);
+        return this._silentWavUrl;
+    },
+
+    _activateIOSPlaybackChannel() {
+        // 1. iOS Safari 17+ AudioSession API: force 'playback' channel (ignores side Mute/Silent switch)
+        try {
+            if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
+                navigator.audioSession.type = 'playback';
+            }
+        } catch (e) {}
+
+        // 2. HTML5 <audio playsinline loop> silent carrier: forces iOS 12-18 Safari WebAudio onto Media channel
+        try {
+            if (!this._iosUnlockEl) {
+                const a = document.createElement('audio');
+                a.setAttribute('playsinline', '');
+                a.setAttribute('webkit-playsinline', '');
+                a.loop = true;
+                a.volume = 0.01;
+                a.src = this._getSilentWavUrl();
+                this._iosUnlockEl = a;
+            }
+            if (this._iosUnlockEl.paused) {
+                const p = this._iosUnlockEl.play();
+                if (p && typeof p.catch === 'function') p.catch(() => {});
+            }
+        } catch (e) {}
+    },
 
     getAutoIsNight() {
         const now = new Date();
@@ -30,18 +85,16 @@ const SoundFX = {
         this.bgmMood = this.getAutoIsNight() ? 'night' : 'day';
         this.isMuted = !this.enabled;
 
-        // Unlock AudioContext on first user gesture (iOS Safari requires synchronous touchstart/click + silent buffer)
+        // iOS Safari strictly requires touchend / click (NOT pointerdown!) to unlock AudioContext & HTML5 Audio
         const unlockHandler = () => {
             this.unlockAudio();
-            if (this._unlocked && this.ctx && this.ctx.state === 'running') {
-                document.removeEventListener('pointerdown', unlockHandler, true);
-                document.removeEventListener('touchstart', unlockHandler, true);
+            if (this._unlocked && this.ctx && this.ctx.state === 'running' && (!this._iosUnlockEl || !this._iosUnlockEl.paused)) {
+                document.removeEventListener('touchend', unlockHandler, true);
                 document.removeEventListener('click', unlockHandler, true);
                 document.removeEventListener('keydown', unlockHandler, true);
             }
         };
-        document.addEventListener('pointerdown', unlockHandler, { capture: true, passive: true });
-        document.addEventListener('touchstart', unlockHandler, { capture: true, passive: true });
+        document.addEventListener('touchend', unlockHandler, { capture: true, passive: true });
         document.addEventListener('click', unlockHandler, { capture: true, passive: true });
         document.addEventListener('keydown', unlockHandler, { capture: true, passive: true });
 
@@ -49,6 +102,9 @@ const SoundFX = {
         document.addEventListener('visibilitychange', () => {
             if (!this.ctx) return;
             if (document.hidden) {
+                if (this._iosUnlockEl && !this._iosUnlockEl.paused) {
+                    try { this._iosUnlockEl.pause(); } catch (e) {}
+                }
                 if (this.bgmAudioEl && !this.bgmAudioEl.paused) {
                     try { this.bgmAudioEl.pause(); } catch (e) {}
                 }
@@ -59,6 +115,9 @@ const SoundFX = {
                 if (this.ctx.state === 'suspended') {
                     this.ctx.resume().catch(() => {});
                 }
+                if (this._iosUnlockEl) {
+                    this._iosUnlockEl.play().catch(() => {});
+                }
                 if (this.bgmAudioEl && this.bgmEnabled && this.bgmStarted) {
                     this.bgmAudioEl.play().catch(() => {});
                 }
@@ -68,6 +127,9 @@ const SoundFX = {
         // Cleanly stop & close AudioContext before tab reload/close
         const cleanupAudio = () => {
             this.stopBGM();
+            if (this._iosUnlockEl) {
+                try { this._iosUnlockEl.pause(); } catch (e) {}
+            }
             if (this.ctx) {
                 try { this.ctx.close(); } catch (e) {}
                 this.ctx = null;
@@ -84,6 +146,7 @@ const SoundFX = {
         document.addEventListener('click', (e) => {
             const btn = e.target.closest('button, .tab-btn, .sub-tab, .auth-tab, .admin-tab, .seed-chip, .res-barn');
             if (!btn || btn.disabled) return;
+            if (this.enabled) this.unlockAudio();
             const now = performance.now();
             if (now - lastPop > 70) {
                 lastPop = now;
@@ -108,24 +171,25 @@ const SoundFX = {
             this.masterComp.release.setValueAtTime(0.18, this.ctx.currentTime);
             this.masterComp.connect(this.ctx.destination);
 
-            // Independent SFX & BGM buses at clear audible gain (0.45 - 0.58)
+            // Independent SFX & BGM buses at clear audible gain (0.48 - 0.62)
             this.sfxGain = this.ctx.createGain();
-            this.sfxGain.gain.setValueAtTime(0.58, this.ctx.currentTime);
+            this.sfxGain.gain.setValueAtTime(0.62, this.ctx.currentTime);
             this.sfxGain.connect(this.masterComp);
 
             this.bgmMasterGain = this.ctx.createGain();
-            this.bgmMasterGain.gain.setValueAtTime(0.46, this.ctx.currentTime);
+            this.bgmMasterGain.gain.setValueAtTime(0.50, this.ctx.currentTime);
             this.bgmMasterGain.connect(this.masterComp);
         }
-        if (this.ctx.state === 'suspended') {
+        if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') {
             this.ctx.resume().catch(() => {});
         }
         return this.ctx;
     },
 
-    // Full iOS Safari & Desktop Chrome audio unlock (resumes context + plays 1-frame silent buffer)
+    // Full iOS Safari & Desktop Chrome audio unlock (Media Playback channel + resume + silent WebAudio buffer)
     unlockAudio() {
         if (!this.enabled) return;
+        this._activateIOSPlaybackChannel();
         const ctx = this.ensureCtx();
         if (!ctx) return;
 
@@ -161,6 +225,9 @@ const SoundFX = {
             if (this.bgmEnabled) this.startBGM();
         } else {
             this.stopBGM();
+            if (this._iosUnlockEl) {
+                try { this._iosUnlockEl.pause(); } catch (e) {}
+            }
         }
         return this.enabled;
     },
