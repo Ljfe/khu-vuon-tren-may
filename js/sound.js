@@ -1,15 +1,20 @@
 // Web Audio API Sound Effects & Automatic Day/Night Romantic Piano BGM for Khu Vuon Tren May
+// Supports iOS Safari & Chrome AudioContext unlock, independent SFX/BGM buses, and smooth Day/Night crossfade.
 const SoundFX = {
     enabled: localStorage.getItem('kvtm_sound') !== 'off',
+    isMuted: localStorage.getItem('kvtm_sound') === 'off',
     bgmEnabled: localStorage.getItem('kvtm_bgm') !== 'off',
     ctx: null,
+    masterComp: null,
+    sfxGain: null,
     bgmMasterGain: null,
     bgmTimer: null,
     bgmStep: 0,
     bgmStarted: false,
     bgmMood: 'day', // 'day' (06:00-17:30) | 'night' (17:30-06:00)
     bgmFadeTimer: null,
-    bgmAudioEl: null, // Optional custom MP3 player if window.KVTM_CUSTOM_BGM is configured
+    bgmAudioEl: null,
+    _unlocked: false,
     harvestCombo: 0,
     harvestComboTimer: null,
 
@@ -23,17 +28,22 @@ const SoundFX = {
 
     initAutoBGM() {
         this.bgmMood = this.getAutoIsNight() ? 'night' : 'day';
+        this.isMuted = !this.enabled;
 
-        const startOnce = () => {
-            if (this.enabled && this.bgmEnabled && !this.bgmStarted) {
-                this.ensureCtx();
-                this.startBGM();
+        // Unlock AudioContext on first user gesture (iOS Safari requires synchronous touchstart/click + silent buffer)
+        const unlockHandler = () => {
+            this.unlockAudio();
+            if (this._unlocked && this.ctx && this.ctx.state === 'running') {
+                document.removeEventListener('pointerdown', unlockHandler, true);
+                document.removeEventListener('touchstart', unlockHandler, true);
+                document.removeEventListener('click', unlockHandler, true);
+                document.removeEventListener('keydown', unlockHandler, true);
             }
-            window.removeEventListener('pointerdown', startOnce);
-            window.removeEventListener('keydown', startOnce);
         };
-        window.addEventListener('pointerdown', startOnce, { passive: true });
-        window.addEventListener('keydown', startOnce, { passive: true });
+        document.addEventListener('pointerdown', unlockHandler, { capture: true, passive: true });
+        document.addEventListener('touchstart', unlockHandler, { capture: true, passive: true });
+        document.addEventListener('click', unlockHandler, { capture: true, passive: true });
+        document.addEventListener('keydown', unlockHandler, { capture: true, passive: true });
 
         // Pause/resume audio cleanly when tab sleeps (battery friendly on mobile!)
         document.addEventListener('visibilitychange', () => {
@@ -55,12 +65,14 @@ const SoundFX = {
             }
         });
 
-        // Cleanly stop & close AudioContext before tab reload/close to avoid Electron audible-tab race
+        // Cleanly stop & close AudioContext before tab reload/close
         const cleanupAudio = () => {
             this.stopBGM();
             if (this.ctx) {
                 try { this.ctx.close(); } catch (e) {}
                 this.ctx = null;
+                this.masterComp = null;
+                this.sfxGain = null;
                 this.bgmMasterGain = null;
             }
         };
@@ -86,9 +98,24 @@ const SoundFX = {
             const AudioCtx = window.AudioContext || window.webkitAudioContext;
             if (!AudioCtx) return null;
             this.ctx = new AudioCtx();
+
+            // Gentle master compressor prevents clipping while keeping audio rich & clearly audible
+            this.masterComp = this.ctx.createDynamicsCompressor();
+            this.masterComp.threshold.setValueAtTime(-14, this.ctx.currentTime);
+            this.masterComp.knee.setValueAtTime(18, this.ctx.currentTime);
+            this.masterComp.ratio.setValueAtTime(3.5, this.ctx.currentTime);
+            this.masterComp.attack.setValueAtTime(0.005, this.ctx.currentTime);
+            this.masterComp.release.setValueAtTime(0.18, this.ctx.currentTime);
+            this.masterComp.connect(this.ctx.destination);
+
+            // Independent SFX & BGM buses at clear audible gain (0.45 - 0.58)
+            this.sfxGain = this.ctx.createGain();
+            this.sfxGain.gain.setValueAtTime(0.58, this.ctx.currentTime);
+            this.sfxGain.connect(this.masterComp);
+
             this.bgmMasterGain = this.ctx.createGain();
-            this.bgmMasterGain.gain.setValueAtTime(0.85, this.ctx.currentTime);
-            this.bgmMasterGain.connect(this.ctx.destination);
+            this.bgmMasterGain.gain.setValueAtTime(0.46, this.ctx.currentTime);
+            this.bgmMasterGain.connect(this.masterComp);
         }
         if (this.ctx.state === 'suspended') {
             this.ctx.resume().catch(() => {});
@@ -96,11 +123,40 @@ const SoundFX = {
         return this.ctx;
     },
 
+    // Full iOS Safari & Desktop Chrome audio unlock (resumes context + plays 1-frame silent buffer)
+    unlockAudio() {
+        if (!this.enabled) return;
+        const ctx = this.ensureCtx();
+        if (!ctx) return;
+
+        try {
+            const silentBuf = ctx.createBuffer(1, 1, 22050);
+            const src = ctx.createBufferSource();
+            src.buffer = silentBuf;
+            src.connect(ctx.destination);
+            src.start(0);
+        } catch (e) {}
+
+        const onRunning = () => {
+            this._unlocked = true;
+            if (this.enabled && this.bgmEnabled && !this.bgmTimer && !this.bgmAudioEl) {
+                this.startBGM();
+            }
+        };
+
+        if (ctx.state === 'running') {
+            onRunning();
+        } else {
+            ctx.resume().then(onRunning).catch(() => {});
+        }
+    },
+
     toggle() {
         this.enabled = !this.enabled;
+        this.isMuted = !this.enabled;
         localStorage.setItem('kvtm_sound', this.enabled ? 'on' : 'off');
         if (this.enabled) {
-            this.ensureCtx();
+            this.unlockAudio();
             this.playClick();
             if (this.bgmEnabled) this.startBGM();
         } else {
@@ -109,19 +165,32 @@ const SoundFX = {
         return this.enabled;
     },
 
-    tone(freq, dur, type = 'sine', vol = 0.08, delay = 0) {
+    toggleBGM() {
+        this.bgmEnabled = !this.bgmEnabled;
+        localStorage.setItem('kvtm_bgm', this.bgmEnabled ? 'on' : 'off');
+        if (this.bgmEnabled && this.enabled) {
+            this.unlockAudio();
+            this.startBGM();
+        } else {
+            this.stopBGM();
+        }
+        return this.bgmEnabled;
+    },
+
+    // Independent SFX tone routed to sfxGain (audible even if BGM is paused)
+    tone(freq, dur, type = 'sine', vol = 0.24, delay = 0) {
         const ctx = this.ensureCtx();
-        if (!ctx) return;
+        if (!ctx || !this.sfxGain) return;
         const now = ctx.currentTime + delay;
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = type;
         osc.frequency.setValueAtTime(freq, now);
         gain.gain.setValueAtTime(0.0008, now);
-        gain.gain.exponentialRampToValueAtTime(vol, now + 0.012);
+        gain.gain.linearRampToValueAtTime(vol, now + 0.012);
         gain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this.sfxGain);
         osc.start(now);
         osc.stop(now + dur + 0.03);
     },
@@ -129,34 +198,33 @@ const SoundFX = {
     // Crisp wooden button pop
     playClick() {
         const ctx = this.ensureCtx();
-        if (!ctx) return;
+        if (!ctx || !this.sfxGain) return;
         const now = ctx.currentTime;
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(520, now);
-        osc.frequency.exponentialRampToValueAtTime(760, now + 0.045);
-        gain.gain.setValueAtTime(0.07, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+        osc.frequency.exponentialRampToValueAtTime(780, now + 0.045);
+        gain.gain.setValueAtTime(0.24, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this.sfxGain);
         osc.start(now);
-        osc.stop(now + 0.07);
+        osc.stop(now + 0.075);
     },
 
     // Seed plant gentle pop + chime
     playPlant() {
-        this.tone(330, 0.08, 'triangle', 0.08, 0);
-        this.tone(494, 0.11, 'sine', 0.07, 0.055);
-        this.tone(659, 0.13, 'sine', 0.05, 0.11);
+        this.tone(330, 0.09, 'triangle', 0.26, 0);
+        this.tone(494, 0.12, 'sine', 0.24, 0.055);
+        this.tone(659, 0.14, 'sine', 0.20, 0.11);
     },
 
     // Sparkling water splash (filtered noise burst + droplet pings)
     playWater() {
         const ctx = this.ensureCtx();
-        if (!ctx) return;
-        // Short filtered noise splash
-        const bufSize = Math.floor(ctx.sampleRate * 0.16);
+        if (!ctx || !this.sfxGain) return;
+        const bufSize = Math.floor(ctx.sampleRate * 0.18);
         const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
         const data = buf.getChannelData(0);
         for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / bufSize);
@@ -165,19 +233,18 @@ const SoundFX = {
         const filter = ctx.createBiquadFilter();
         filter.type = 'bandpass';
         filter.frequency.setValueAtTime(1800, ctx.currentTime);
-        filter.Q.setValueAtTime(2.2, ctx.currentTime);
+        filter.Q.setValueAtTime(2.0, ctx.currentTime);
         const nGain = ctx.createGain();
-        nGain.gain.setValueAtTime(0.06, ctx.currentTime);
-        nGain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.16);
+        nGain.gain.setValueAtTime(0.22, ctx.currentTime);
+        nGain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
         noise.connect(filter);
         filter.connect(nGain);
-        nGain.connect(ctx.destination);
+        nGain.connect(this.sfxGain);
         noise.start();
 
-        // Droplet chimes
-        this.tone(660, 0.09, 'sine', 0.06, 0.02);
-        this.tone(880, 0.10, 'sine', 0.06, 0.07);
-        this.tone(1174, 0.12, 'sine', 0.05, 0.12);
+        this.tone(660, 0.10, 'sine', 0.22, 0.02);
+        this.tone(880, 0.11, 'sine', 0.22, 0.07);
+        this.tone(1174, 0.14, 'sine', 0.20, 0.12);
     },
 
     // Ascending bell chime combo when harvesting multiple pots!
@@ -188,19 +255,25 @@ const SoundFX = {
         clearTimeout(this.harvestComboTimer);
         this.harvestComboTimer = setTimeout(() => { this.harvestCombo = 0; }, 1600);
 
-        this.tone(base, 0.14, 'triangle', 0.09, 0);
-        this.tone(base * 1.25, 0.16, 'sine', 0.08, 0.065);
-        this.tone(base * 1.5, 0.22, 'sine', 0.07, 0.13);
+        this.tone(base, 0.15, 'triangle', 0.28, 0);
+        this.tone(base * 1.25, 0.17, 'sine', 0.25, 0.065);
+        this.tone(base * 1.5, 0.24, 'sine', 0.22, 0.13);
+    },
+
+    playBugCatch() {
+        this.tone(587.33, 0.08, 'triangle', 0.26, 0);
+        this.tone(880.00, 0.12, 'sine', 0.26, 0.06);
+        this.tone(1174.66, 0.16, 'sine', 0.22, 0.12);
     },
 
     playCoin() {
-        this.tone(987.77, 0.08, 'sine', 0.08, 0);
-        this.tone(1318.5, 0.18, 'sine', 0.08, 0.06);
+        this.tone(987.77, 0.09, 'sine', 0.26, 0);
+        this.tone(1318.5, 0.20, 'sine', 0.26, 0.06);
     },
 
     playFanfare() {
         const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
-        notes.forEach((n, i) => this.tone(n, 0.24, 'triangle', 0.095, i * 0.075));
+        notes.forEach((n, i) => this.tone(n, 0.26, 'triangle', 0.28, i * 0.075));
     },
 
     playLevelUp() {
@@ -209,33 +282,33 @@ const SoundFX = {
 
     // Cute cheerful pet chirp when tapped on cloud!
     playPetChirp() {
-        this.tone(784, 0.08, 'sine', 0.09, 0);
-        this.tone(1046.5, 0.12, 'triangle', 0.09, 0.075);
-        this.tone(1318.5, 0.14, 'sine', 0.07, 0.16);
+        this.tone(784, 0.09, 'sine', 0.26, 0);
+        this.tone(1046.5, 0.13, 'triangle', 0.26, 0.075);
+        this.tone(1318.5, 0.15, 'sine', 0.22, 0.16);
     },
 
     // Cute crunchy munch + happy sparkle chime when feeding a Zodiac pet!
     playPetEat() {
-        this.tone(360, 0.055, 'triangle', 0.085, 0);
-        this.tone(440, 0.055, 'triangle', 0.08, 0.075);
-        this.tone(390, 0.055, 'triangle', 0.085, 0.15);
-        this.tone(659.25, 0.11, 'sine', 0.08, 0.24);
-        this.tone(880, 0.13, 'sine', 0.085, 0.32);
-        this.tone(1046.5, 0.18, 'triangle', 0.09, 0.40);
+        this.tone(360, 0.06, 'triangle', 0.26, 0);
+        this.tone(440, 0.06, 'triangle', 0.24, 0.075);
+        this.tone(390, 0.06, 'triangle', 0.26, 0.15);
+        this.tone(659.25, 0.12, 'sine', 0.24, 0.24);
+        this.tone(880, 0.14, 'sine', 0.26, 0.32);
+        this.tone(1046.5, 0.19, 'triangle', 0.28, 0.40);
     },
 
     // Energetic guard pet bark/alert when blocking a flower thief (80% guard)!
     playPetBark() {
-        this.tone(520, 0.09, 'sawtooth', 0.07, 0);
-        this.tone(680, 0.11, 'square', 0.07, 0.08);
-        this.tone(520, 0.09, 'sawtooth', 0.07, 0.22);
-        this.tone(760, 0.14, 'square', 0.08, 0.30);
+        this.tone(520, 0.09, 'sawtooth', 0.20, 0);
+        this.tone(680, 0.11, 'square', 0.20, 0.08);
+        this.tone(520, 0.09, 'sawtooth', 0.20, 0.22);
+        this.tone(760, 0.14, 'square', 0.22, 0.30);
     },
 
     // Deep warm rolling thunder rumble for Thunderstorm weather!
     playThunder() {
         const ctx = this.ensureCtx();
-        if (!ctx) return;
+        if (!ctx || !this.sfxGain) return;
         const now = ctx.currentTime;
         const dur = 1.65;
         const bufSize = Math.floor(ctx.sampleRate * dur);
@@ -256,11 +329,11 @@ const SoundFX = {
         filter.frequency.setValueAtTime(340, now);
         filter.frequency.exponentialRampToValueAtTime(85, now + dur);
         const gain = ctx.createGain();
-        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.setValueAtTime(0.42, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
         src.connect(filter);
         filter.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this.sfxGain);
         src.start(now);
     },
 
@@ -271,72 +344,73 @@ const SoundFX = {
         const steps = [0, 0.14, 0.27, 0.39, 0.50, 0.60, 0.69, 0.77, 0.84, 0.91, 0.97, 1.03, 1.08, 1.13, 1.18, 1.23, 1.28, 1.33, 1.38, 1.43];
         steps.forEach((delay, idx) => {
             const freq = 220 + idx * 34;
-            this.tone(freq, 0.055, 'triangle', 0.065 + idx * 0.002, delay);
-            if (idx % 3 === 0) this.tone(freq * 1.5, 0.045, 'sine', 0.04, delay + 0.02);
+            this.tone(freq, 0.06, 'triangle', 0.20 + idx * 0.006, delay);
+            if (idx % 3 === 0) this.tone(freq * 1.5, 0.05, 'sine', 0.14, delay + 0.02);
         });
     },
 
-    // Blind Bag reveal sting (grand fanfare for rare/legendary, playful boing-chime for common!)
+    // Blind Bag reveal sting
     playJackpotReveal(rarity = 'good') {
         if (rarity === 'legendary' || rarity === 'rare') {
             const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98];
-            notes.forEach((n, i) => this.tone(n, 0.30, 'triangle', 0.11, i * 0.065));
-            this.tone(2093, 0.45, 'sine', 0.08, 0.42);
+            notes.forEach((n, i) => this.tone(n, 0.30, 'triangle', 0.30, i * 0.065));
+            this.tone(2093, 0.45, 'sine', 0.24, 0.42);
         } else if (rarity === 'common') {
-            this.tone(392, 0.14, 'triangle', 0.09, 0);
-            this.tone(349.23, 0.16, 'triangle', 0.08, 0.12);
-            this.tone(440, 0.22, 'sine', 0.07, 0.26);
+            this.tone(392, 0.15, 'triangle', 0.26, 0);
+            this.tone(349.23, 0.17, 'triangle', 0.24, 0.12);
+            this.tone(440, 0.24, 'sine', 0.22, 0.26);
         } else {
             this.playFanfare();
         }
     },
 
     playError() {
-        this.tone(220, 0.14, 'sawtooth', 0.045, 0);
-        this.tone(175, 0.16, 'sawtooth', 0.045, 0.09);
+        this.tone(220, 0.14, 'sawtooth', 0.15, 0);
+        this.tone(175, 0.16, 'sawtooth', 0.15, 0.09);
     },
 
     // Playful sneaky chirp when stealing a flower!
     playSteal() {
-        this.tone(440, 0.07, 'triangle', 0.08, 0);
-        this.tone(554.37, 0.07, 'triangle', 0.08, 0.06);
-        this.tone(659.25, 0.08, 'triangle', 0.08, 0.12);
-        this.tone(880, 0.15, 'sine', 0.09, 0.18);
+        this.tone(440, 0.08, 'triangle', 0.24, 0);
+        this.tone(554.37, 0.08, 'triangle', 0.24, 0.06);
+        this.tone(659.25, 0.09, 'triangle', 0.24, 0.12);
+        this.tone(880, 0.16, 'sine', 0.26, 0.18);
     },
 
     // Funny busted sound when caught by Angel Statue / Gold Pot!
     playCaught() {
-        this.tone(310, 0.12, 'sawtooth', 0.06, 0);
-        this.tone(240, 0.18, 'sawtooth', 0.06, 0.11);
+        this.tone(310, 0.13, 'sawtooth', 0.18, 0);
+        this.tone(240, 0.19, 'sawtooth', 0.18, 0.11);
     },
 
     // Warm acoustic piano / midnight lo-fi piano voice routed through bgmMasterGain
-    playPianoNote(freq, dur = 1.4, vol = 0.036, mode = 'day') {
+    playPianoNote(freq, dur = 1.4, vol = 0.28, mode = 'day') {
         const ctx = this.ensureCtx();
         if (!ctx || !this.bgmMasterGain || !freq || freq <= 0) return;
+        if (ctx.state !== 'running') return;
         const now = ctx.currentTime;
 
         const filter = ctx.createBiquadFilter();
         filter.type = 'lowpass';
         if (mode === 'day') {
             // Expressive warm acoustic grand piano (bright soft hammer -> mellow woody resonance)
-            filter.frequency.setValueAtTime(Math.min(3400, freq * 5.2), now);
-            filter.frequency.exponentialRampToValueAtTime(Math.max(480, freq * 1.6), now + dur * 0.85);
+            filter.frequency.setValueAtTime(Math.min(3600, freq * 5.5), now);
+            filter.frequency.exponentialRampToValueAtTime(Math.max(540, freq * 1.8), now + dur * 0.85);
             filter.Q.setValueAtTime(0.8, now);
         } else {
             // Dreamy hushed lo-fi midnight piano / music-box
-            filter.frequency.setValueAtTime(Math.min(1850, freq * 3.0), now);
-            filter.frequency.exponentialRampToValueAtTime(Math.max(320, freq * 1.15), now + dur * 0.9);
+            filter.frequency.setValueAtTime(Math.min(2100, freq * 3.4), now);
+            filter.frequency.exponentialRampToValueAtTime(Math.max(380, freq * 1.25), now + dur * 0.9);
             filter.Q.setValueAtTime(0.6, now);
         }
 
         const env = ctx.createGain();
-        env.gain.setValueAtTime(0.0005, now);
+        env.gain.setValueAtTime(0.0008, now);
         env.gain.linearRampToValueAtTime(vol, now + (mode === 'day' ? 0.018 : 0.032));
-        env.gain.exponentialRampToValueAtTime(vol * 0.42, now + dur * 0.35);
-        env.gain.exponentialRampToValueAtTime(0.0005, now + dur);
+        env.gain.exponentialRampToValueAtTime(vol * 0.44, now + dur * 0.36);
+        env.gain.exponentialRampToValueAtTime(0.0008, now + dur);
 
-        // Fundamental + gentle 2nd harmonic (piano string warmth) + delicate 3rd overtone
+        // Fundamental + warm 2nd harmonic + delicate 3rd overtone
         const osc1 = ctx.createOscillator();
         osc1.type = mode === 'day' ? 'triangle' : 'sine';
         osc1.frequency.setValueAtTime(freq, now);
@@ -345,15 +419,15 @@ const SoundFX = {
         osc2.type = 'sine';
         osc2.frequency.setValueAtTime(freq * 2, now);
         const g2 = ctx.createGain();
-        g2.gain.setValueAtTime(mode === 'day' ? 0.28 : 0.16, now);
-        g2.gain.exponentialRampToValueAtTime(0.01, now + dur * 0.55);
+        g2.gain.setValueAtTime(mode === 'day' ? 0.32 : 0.20, now);
+        g2.gain.exponentialRampToValueAtTime(0.012, now + dur * 0.58);
 
         const osc3 = ctx.createOscillator();
         osc3.type = 'sine';
         osc3.frequency.setValueAtTime(freq * (mode === 'day' ? 3 : 4), now);
         const g3 = ctx.createGain();
-        g3.gain.setValueAtTime(mode === 'day' ? 0.08 : 0.06, now);
-        g3.gain.exponentialRampToValueAtTime(0.005, now + dur * 0.28);
+        g3.gain.setValueAtTime(mode === 'day' ? 0.10 : 0.08, now);
+        g3.gain.exponentialRampToValueAtTime(0.006, now + dur * 0.30);
 
         osc1.connect(filter);
         osc2.connect(g2); g2.connect(filter);
@@ -373,31 +447,30 @@ const SoundFX = {
         this.bgmMood = nextMood;
         if (!this.bgmStarted || !this.enabled || !this.bgmEnabled) return;
 
-        // Smooth fade-out -> switch track -> fade-in
         clearTimeout(this.bgmFadeTimer);
         if (this.bgmAudioEl) {
             this._crossfadeCustomAudio(nextMood);
             return;
         }
         const ctx = this.ctx;
-        if (ctx && this.bgmMasterGain) {
+        if (ctx && this.bgmMasterGain && ctx.state === 'running') {
             const now = ctx.currentTime;
             try {
                 this.bgmMasterGain.gain.cancelScheduledValues(now);
                 this.bgmMasterGain.gain.setValueAtTime(this.bgmMasterGain.gain.value, now);
-                this.bgmMasterGain.gain.linearRampToValueAtTime(0.001, now + 0.9);
+                this.bgmMasterGain.gain.linearRampToValueAtTime(0.001, now + 0.85);
             } catch (e) {}
             this.bgmFadeTimer = setTimeout(() => {
                 this._stopLoopOnly();
                 this.bgmStep = 0;
                 this._startSynthLoop();
-                if (this.ctx && this.bgmMasterGain && this.enabled) {
+                if (this.ctx && this.bgmMasterGain && this.enabled && this.ctx.state === 'running') {
                     const t = this.ctx.currentTime;
                     this.bgmMasterGain.gain.cancelScheduledValues(t);
                     this.bgmMasterGain.gain.setValueAtTime(0.001, t);
-                    this.bgmMasterGain.gain.linearRampToValueAtTime(0.85, t + 1.2);
+                    this.bgmMasterGain.gain.linearRampToValueAtTime(0.46, t + 1.1);
                 }
-            }, 950);
+            }, 900);
         } else {
             this._stopLoopOnly();
             this.bgmStep = 0;
@@ -419,9 +492,9 @@ const SoundFX = {
                 el.src = src;
                 el.play().catch(() => {});
                 const fadeIn = setInterval(() => {
-                    vol = Math.min(0.45, vol + 0.04);
+                    vol = Math.min(0.48, vol + 0.04);
                     el.volume = vol;
-                    if (vol >= 0.45) clearInterval(fadeIn);
+                    if (vol >= 0.48) clearInterval(fadeIn);
                 }, 70);
             }
         }, 65);
@@ -433,14 +506,12 @@ const SoundFX = {
         if (!this.enabled || !this.bgmEnabled || this.bgmTimer) return;
         const mood = this.bgmMood;
 
-        // Frequency helper map (Hz)
         const N = {
             Bb2: 116.54, C3: 130.81, D3: 146.83, Eb3: 155.56, F3: 174.61, G3: 196.00, Ab3: 207.65, A3: 220.00, Bb3: 233.08,
             C4: 261.63, D4: 293.66, Eb4: 311.13, E4: 329.63, F4: 349.23, G4: 392.00, Ab4: 415.30, A4: 440.00, Bb4: 466.16,
             C5: 523.25, D5: 587.33, Eb5: 622.25, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880.00
         };
 
-        // Day track: 32-step romantic slow piano arpeggio + singing melody (F -> Dm -> Bb -> C)
         const daySteps = [
             // Bar 1: F major (warm longing motif)
             { b: N.F3,  m: N.A4,  d: 1.5 }, { b: N.C4,  m: 0,     d: 1.1 }, { b: N.F4,  m: N.C5,  d: 1.4 }, { b: N.A4,  m: N.D5,  d: 1.4 },
@@ -456,7 +527,6 @@ const SoundFX = {
             { b: N.G3,  m: N.F4,  d: 2.0 }, { b: N.C4,  m: 0,     d: 1.2 }, { b: N.E4,  m: N.G4,  d: 1.4 }, { b: 0,     m: 0,     d: 1.0 }
         ];
 
-        // Night track: 32-step hushed lo-fi piano / music-box ("7% - Xmaswu" vibe: EbMaj7 -> Cm9 -> AbMaj7 -> Bb6/9)
         const nightSteps = [
             // Bar 1: EbMaj7
             { b: N.Eb3, c: [N.G3, N.Bb3, N.D4], m: N.G4,  d: 2.1 }, { b: 0, m: 0, d: 1.0 },
@@ -488,17 +558,17 @@ const SoundFX = {
             const s = track[this.bgmStep % track.length];
             this.bgmStep++;
             if (!s) return;
-            if (s.b) this.playPianoNote(s.b, s.d * 1.1, mood === 'night' ? 0.024 : 0.026, mood);
+            if (s.b) this.playPianoNote(s.b, s.d * 1.1, mood === 'night' ? 0.24 : 0.26, mood);
             if (s.c && s.c.length) {
                 s.c.forEach((cf, idx) => {
                     setTimeout(() => {
                         if (this.enabled && !document.hidden) {
-                            this.playPianoNote(cf, s.d * 0.95, 0.015, mood);
+                            this.playPianoNote(cf, s.d * 0.95, 0.14, mood);
                         }
                     }, idx * 42);
                 });
             }
-            if (s.m) this.playPianoNote(s.m, s.d, mood === 'night' ? 0.030 : 0.034, mood);
+            if (s.m) this.playPianoNote(s.m, s.d, mood === 'night' ? 0.30 : 0.34, mood);
         };
 
         playStep();
@@ -515,15 +585,13 @@ const SoundFX = {
     startBGM() {
         if (!this.enabled || !this.bgmEnabled) return;
         this.bgmStarted = true;
-        // Optional custom MP3 mode if user sets window.KVTM_CUSTOM_BGM = { day: 'assets/audio/bgm_day.mp3', night: 'assets/audio/bgm_night.mp3' }
         const custom = window.KVTM_CUSTOM_BGM;
         if (custom && custom[this.bgmMood]) {
             if (!this.bgmAudioEl) {
                 this.bgmAudioEl = new Audio(custom[this.bgmMood]);
                 this.bgmAudioEl.loop = true;
-                this.bgmAudioEl.volume = 0.45;
+                this.bgmAudioEl.volume = 0.48;
                 this.bgmAudioEl.addEventListener('error', () => {
-                    // Graceful fallback to built-in Web Audio piano if MP3 is missing
                     this.bgmAudioEl = null;
                     this._startSynthLoop();
                 });
@@ -535,8 +603,8 @@ const SoundFX = {
         if (ctx && this.bgmMasterGain) {
             const now = ctx.currentTime;
             this.bgmMasterGain.gain.cancelScheduledValues(now);
-            this.bgmMasterGain.gain.setValueAtTime(0.001, now);
-            this.bgmMasterGain.gain.linearRampToValueAtTime(0.85, now + 1.0);
+            // Keep audible immediately if AudioContext just started (never stick at 0.001!)
+            this.bgmMasterGain.gain.setValueAtTime(0.46, now);
         }
         this._startSynthLoop();
     },
@@ -548,6 +616,15 @@ const SoundFX = {
             try { this.bgmAudioEl.pause(); } catch (e) {}
         }
     }
+};
+
+// Expose globally on window so all modules (game.js, WeatherSystem, inline handlers) can access it reliably
+window.SoundFX = SoundFX;
+window.Sound = SoundFX;
+window.SoundManager = SoundFX;
+window.playSound = function (name, ...args) {
+    const fn = SoundFX[name] || SoundFX['play' + name.charAt(0).toUpperCase() + name.slice(1)];
+    if (typeof fn === 'function') return fn.apply(SoundFX, args);
 };
 
 window.addEventListener('DOMContentLoaded', () => SoundFX.initAutoBGM());
